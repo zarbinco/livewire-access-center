@@ -22,7 +22,12 @@ it('hands the snapshot and its settings to the page script', function (): void {
         ->and($client['copy']['people'])->toBe(['one' => ':count person', 'other' => ':count people'])
         ->and($client['colors'])->toBe(config('access-center.roles.colors'))
         ->and($client['iconChoices'])->toBe(AccessCenter::icons()->roleChoices())
+        ->and($client['groups'])->toBe([])
         ->and($client['reserved'])->toBe(['super-admin']);
+
+    config(['access-center.groups' => ['posts' => 'Blog posts']]);
+
+    expect(clientConfig(Livewire::actingAs($admin)->test(Page::class)->html())['groups'])->toBe([['key' => 'posts', 'label' => 'Blog posts']]);
 });
 
 it('sends the icons people can pick and the icons roles use', function (): void {

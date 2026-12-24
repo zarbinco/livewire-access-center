@@ -88,7 +88,7 @@ export function nextCell(row, column, key, rtl = false) {
  */
 export function accessCenter() {
     return {
-        config: { locale: 'en', rtl: false, features: {}, can: {}, readOnly: true, copy: {}, icons: {}, iconChoices: [], colors: [], reserved: [] },
+        config: { locale: 'en', rtl: false, features: {}, can: {}, readOnly: true, copy: {}, icons: {}, iconChoices: [], colors: [], groups: [], reserved: [] },
         base: clone(EMPTY_SNAPSHOT),
         draft: clone(EMPTY_SNAPSHOT),
         text: createText({}, 'en'),
@@ -240,7 +240,11 @@ export function accessCenter() {
         },
 
         get groups() {
-            return permissionGroups(this.draft.permissions, this.t('ungrouped'));
+            return permissionGroups(this.draft.permissions, this.t('ungrouped'), this.config.groups ?? []);
+        },
+
+        groupLabel(key) {
+            return (this.config.groups ?? []).find((group) => group.key === key)?.label ?? key;
         },
 
         findRole(id, state = this.draft) {

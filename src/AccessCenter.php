@@ -211,7 +211,7 @@ final class AccessCenter
 
         return match (true) {
             $catalog instanceof PermissionCatalog => $catalog,
-            $catalog === null, $catalog === 'database' => new DatabaseCatalog,
+            $catalog === null, $catalog === 'database' => new DatabaseCatalog($this->container->make(ConfigCatalog::class)),
             $catalog === 'config' => $this->container->make(ConfigCatalog::class),
             is_string($catalog) && is_subclass_of($catalog, BackedEnum::class) => new EnumCatalog($catalog),
             default => $this->make($catalog, PermissionCatalog::class, 'catalog'),
@@ -240,6 +240,29 @@ final class AccessCenter
         return $column === null
             ? $store
             : new LabelColumnRoleDetailsStore($store, $this->container->make(PermissionTables::class)->role(), $column);
+    }
+
+    /**
+     * Names of permission groups from config('access-center.groups'), in
+     * the order given there. Names may be translation keys.
+     *
+     * @return list<array{key: string, label: string}>
+     */
+    public function permissionGroups(): array
+    {
+        $groups = $this->config->get('access-center.groups');
+        $named = [];
+
+        foreach (is_array($groups) ? $groups : [] as $key => $label) {
+            if (! is_string($label) || $label === '' || (string) $key === '') {
+                continue;
+            }
+
+            $translated = $this->container->make('translator')->get($label);
+            $named[] = ['key' => (string) $key, 'label' => is_string($translated) ? $translated : $label];
+        }
+
+        return $named;
     }
 
     /**

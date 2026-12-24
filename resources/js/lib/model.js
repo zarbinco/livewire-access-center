@@ -12,14 +12,18 @@ export function findById(list, id) {
 }
 
 /**
- * Permissions in groups, in the order the catalog gives them. Permissions
- * without a group come last.
+ * Permissions in groups, in the order the catalog gives them. Groups the
+ * app names come first, in its order, with its labels. Permissions without
+ * a group come last.
  *
  * @param {Array<{name: string, group: string|null}>} permissions
  * @param {string} ungrouped Label of the group without a name.
+ * @param {Array<{key: string, label: string}>} named Groups the app names, from config('access-center.groups').
  * @returns {Array<{key: string, label: string, permissions: Array}>} Each permission also gets its row number.
  */
-export function permissionGroups(permissions, ungrouped) {
+export function permissionGroups(permissions, ungrouped, named = []) {
+    const labels = new Map(named.map((group) => [group.key, group.label]));
+    const order = [...labels.keys()];
     const groups = new Map();
     const rest = [];
 
@@ -30,13 +34,14 @@ export function permissionGroups(permissions, ungrouped) {
         }
 
         if (!groups.has(permission.group)) {
-            groups.set(permission.group, { key: permission.group, label: permission.group, permissions: [] });
+            groups.set(permission.group, { key: permission.group, label: labels.get(permission.group) ?? permission.group, permissions: [] });
         }
 
         groups.get(permission.group).permissions.push(permission);
     }
 
-    const result = [...groups.values()];
+    const rank = (key) => (labels.has(key) ? order.indexOf(key) : order.length);
+    const result = [...groups.values()].sort((a, b) => rank(a.key) - rank(b.key));
 
     if (rest.length) {
         result.push({ key: '', label: ungrouped, permissions: rest });

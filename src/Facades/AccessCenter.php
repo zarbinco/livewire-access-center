@@ -22,6 +22,7 @@ use Zarbinco\AccessCenter\Support\Icons;
  * @method static \Zarbinco\AccessCenter\Data\ChangeResult apply(array<array-key, mixed>|\Zarbinco\AccessCenter\Changes\ChangeSet $changes, \Illuminate\Contracts\Auth\Authenticatable|null $actor = null)
  * @method static int signOutEverywhere(\Illuminate\Database\Eloquent\Model|int|string $person, \Illuminate\Contracts\Auth\Authenticatable|null $actor = null)
  * @method static PermissionCatalog permissionCatalog()
+ * @method static list<array{key: string, label: string}> permissionGroups()
  * @method static PeopleDirectory peopleDirectory()
  * @method static RoleDetailsStore roleDetailsStore()
  * @method static string|null labelColumn(string $table)

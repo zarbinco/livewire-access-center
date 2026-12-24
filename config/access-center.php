@@ -212,7 +212,9 @@ return [
     |
     | - null or 'database': the permission names in the database; the part
     |   before the first dot is the group ("posts.create" is in "posts").
-    | - 'config': the 'permissions' list below.
+    |   Entries in the 'permissions' list below add details to the ones
+    |   they name, so describe only the permissions that need it.
+    | - 'config': the 'permissions' list below is the full list.
     | - a string-backed enum class, whose cases may implement
     |   Zarbinco\AccessCenter\Contracts\DescribesPermission.
     | - the class of your own Zarbinco\AccessCenter\Contracts\PermissionCatalog.
@@ -221,15 +223,22 @@ return [
 
     'catalog' => null,
 
-    // Used when 'catalog' is 'config'. Labels and descriptions may be translation keys.
+    // Details by permission name. Labels and descriptions may be translation keys.
     'permissions' => [
         // 'posts.publish' => [
         //     'label' => 'Publish posts',
-        //     'group' => 'Posts',
+        //     'group' => 'posts',
         //     'description' => 'Make a post visible to everyone.',
         //     'requires' => ['posts.view'],
         //     'sensitive' => true,
         // ],
+    ],
+
+    // Names of permission groups by key: the part before the first dot, or
+    // the 'group' given above. Named groups are shown first, in this order.
+    // Names may be translation keys.
+    'groups' => [
+        // 'posts' => 'Posts',
     ],
 
     /*

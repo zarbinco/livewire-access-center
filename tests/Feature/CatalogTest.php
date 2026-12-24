@@ -66,6 +66,50 @@ it('reads labels, groups, descriptions and requirements from the config', functi
         ->and($definitions['users.manage'])->toEqual(PermissionDefinition::fromName('users.manage'));
 });
 
+it('adds details from the config to the permissions in the database', function (): void {
+    config([
+        'access-center.permissions' => [
+            'posts.publish' => ['requires' => ['posts.view'], 'sensitive' => true],
+            'Admin' => ['label' => 'Panel access', 'group' => 'admin'],
+            'tokens.create' => 'Create tokens',
+        ],
+    ]);
+
+    $catalog = AccessCenter::permissionCatalog();
+    $definitions = $catalog->describe(['posts.publish', 'posts.view', 'Admin']);
+
+    expect($catalog)->toBeInstanceOf(DatabaseCatalog::class)
+        ->and($catalog->defined())->toBe([])
+        ->and($definitions['posts.publish']->toArray())->toBe([
+            'name' => 'posts.publish',
+            'label' => 'posts.publish',
+            'group' => 'posts',
+            'description' => null,
+            'requires' => [['posts.view']],
+            'sensitive' => true,
+        ])
+        ->and($definitions['posts.view'])->toEqual(PermissionDefinition::fromName('posts.view'))
+        ->and($definitions['Admin']->label)->toBe('Panel access')
+        ->and($definitions['Admin']->group)->toBe('admin')
+        ->and($definitions)->not->toHaveKey('tokens.create');
+
+    $this->artisan('access-center:doctor')->expectsOutputToContain('permissions come from the database');
+});
+
+it('names permission groups from the config, translated, in its order', function (): void {
+    app('translator')->addLines(['groups.posts' => 'Blog posts'], 'en');
+    config(['access-center.groups' => ['posts' => 'groups.posts', 'comments' => 'Comments', '' => 'Nothing', 'users' => null]]);
+
+    expect(AccessCenter::permissionGroups())->toBe([
+        ['key' => 'posts', 'label' => 'Blog posts'],
+        ['key' => 'comments', 'label' => 'Comments'],
+    ]);
+
+    config(['access-center.groups' => null]);
+
+    expect(AccessCenter::permissionGroups())->toBe([]);
+});
+
 it('reads permissions from an enum', function (): void {
     AccessCenter::catalog(PostPermission::class);
 

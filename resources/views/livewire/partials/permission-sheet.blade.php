@@ -16,7 +16,7 @@
                 <div class="ac-sheet-heading">
                     <h2 class="ac-sheet-title" id="ac-permission-sheet-title" dir="auto" x-text="permission.label"></h2>
                     <p class="ac-sheet-meta">
-                        <span class="ac-tag ac-tag-kind" x-show="permission.group" x-text="permission.group"></span>
+                        <span class="ac-tag ac-tag-kind" x-show="permission.group" x-text="groupLabel(permission.group)"></span>
                         <span class="ac-tag ac-tag-sensitive" x-show="permission.sensitive">{{ __('access-center::messages.ui.sensitive') }}</span>
                         <span class="ac-tag ac-tag-new" x-show="permission.key">{{ __('access-center::messages.ui.not_saved') }}</span>
                         <code class="ac-code" x-text="permission.name"></code>

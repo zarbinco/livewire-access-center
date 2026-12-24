@@ -94,7 +94,8 @@ pass, everyone else is refused. The install command publishes a provider where y
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `catalog` | `null` | Where permission labels, groups, descriptions and requirements come from: `null` or `'database'` (names from the database, grouped by the part before the first dot), `'config'` (the `permissions` list), a string-backed enum class, or the class of your own `PermissionCatalog`. |
-| `permissions` | `[]` | Used when `catalog` is `'config'`. Each entry is keyed by permission name, with optional `label`, `group`, `description`, `requires` and `sensitive`. Labels and descriptions may be translation keys. |
+| `permissions` | `[]` | Details by permission name, with optional `label`, `group`, `description`, `requires` and `sensitive`. Labels and descriptions may be translation keys. With the `'config'` catalog this is the full list of permissions. With the default `'database'` catalog it adds details to the permissions it names, so you describe only the ones that need it. |
+| `groups` | `[]` | Names of permission groups by key (the part before the first dot, or the `group` of an entry), such as `['posts' => 'Posts']`. Named groups are shown first, in this order. Names may be translation keys. |
 
 ```php
 'catalog' => 'config',
@@ -108,6 +109,18 @@ pass, everyone else is refused. The install command publishes a provider where y
         'requires' => ['posts.view', ['posts.update', 'posts.create']], // posts.view, and one of the two
         'sensitive' => true,
     ],
+],
+```
+
+With the default database catalog, describe only what needs it:
+
+```php
+'permissions' => [
+    'posts.publish' => ['requires' => ['posts.view'], 'sensitive' => true],
+],
+
+'groups' => [
+    'posts' => 'permission-groups.posts', // a translation key
 ],
 ```
 

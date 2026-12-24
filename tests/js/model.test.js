@@ -16,6 +16,21 @@ test('groups permissions in catalog order with ungrouped ones last, and numbers 
     ]);
 });
 
+test('puts groups the app names first, in its order, with its labels', () => {
+    const groups = permissionGroups([
+        { name: 'misc', group: null },
+        { name: 'posts.view', group: 'posts' },
+        { name: 'users.view', group: 'users' },
+        { name: 'comments.view', group: 'comments' },
+        { name: 'posts.create', group: 'posts' },
+    ], 'Other', [{ key: 'users', label: 'People' }, { key: 'missing', label: 'Missing' }, { key: 'posts', label: 'Blog' }]);
+
+    assert.deepEqual(groups.map((group) => [group.key, group.label]), [['users', 'People'], ['posts', 'Blog'], ['comments', 'comments'], ['', 'Other']]);
+    assert.deepEqual(groups.flatMap((group) => group.permissions.map((permission) => [permission.name, permission.row])), [
+        ['users.view', 0], ['posts.view', 1], ['posts.create', 2], ['comments.view', 3], ['misc', 4],
+    ]);
+});
+
 test('does not change the permissions it groups', () => {
     const permissions = [{ name: 'posts.view', group: 'Posts' }];
 
