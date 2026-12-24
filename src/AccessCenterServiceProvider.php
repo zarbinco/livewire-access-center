@@ -13,6 +13,7 @@ use Spatie\LaravelPackageTools\PackageServiceProvider;
 use Spatie\Permission\PermissionRegistrar;
 use Zarbinco\AccessCenter\Commands\DoctorCommand;
 use Zarbinco\AccessCenter\Commands\PermissionTablesCheck;
+use Zarbinco\AccessCenter\Commands\ProviderRegistration;
 use Zarbinco\AccessCenter\Commands\SyncCommand;
 use Zarbinco\AccessCenter\Support\Assets;
 use Zarbinco\AccessCenter\Support\DefaultGates;
@@ -45,6 +46,10 @@ final class AccessCenterServiceProvider extends PackageServiceProvider
                     ->copyAndRegisterServiceProviderInApp()
                     ->askToRunMigrations()
                     ->endWith(static function (InstallCommand $command): void {
+                        if (! ProviderRegistration::ensure($command->getLaravel())) {
+                            $command->warn('  Add App\\Providers\\AccessCenterServiceProvider::class to bootstrap/providers.php.');
+                        }
+
                         $command->newLine();
                         $command->line('  Next: check the setup with <info>php artisan access-center:doctor</info>.');
                         $command->line('  The gates in <info>app/Providers/AccessCenterServiceProvider.php</info> decide who may open the page and change access.');

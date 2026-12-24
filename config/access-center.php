@@ -48,7 +48,9 @@ return [
     | @yield, give ['extends' => 'layouts.admin', 'section' => 'content'].
     |
     | Theme: 'auto' follows the operating system, 'light' and 'dark' force
-    | one. When your app uses daisyUI, the page takes its theme colours.
+    | one, and 'class' is dark when <html> has the class "dark", as with
+    | Tailwind's class-based dark mode and Flux. When your app uses daisyUI,
+    | the page takes its theme colours.
     |
     */
 

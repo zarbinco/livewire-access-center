@@ -24,7 +24,7 @@ Settings work in three layers:
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `layout` | `null` | `null` uses the package's own minimal layout. A string is a Blade layout component that outputs `{{ $slot }}`, such as `'components.layouts.admin'`. For a classic layout use `['extends' => 'layouts.admin', 'section' => 'content']`. |
-| `theme` | `'auto'` | `'auto'` follows the operating system; `'light'` or `'dark'` force one. With daisyUI, the page takes the theme colours. |
+| `theme` | `'auto'` | `'auto'` follows the operating system; `'light'` or `'dark'` force one; `'class'` is dark when `<html>` has the class `dark` (Tailwind's class-based dark mode, Flux). With daisyUI, the page takes the theme colours. |
 | `notifier` | `'toast'` | How messages such as "Changes applied." are shown: `'toast'` (the package's own toast, which also sends the browser event `access-center-notify` with `type` and `message`), `'mary'` (MaryUI's `toast()`), `null` for none, or the class of your own `Notifier`. |
 | `assets_url` | `null` | `null` serves the CSS and JS through the package's own route. After `vendor:publish --tag=access-center-assets`, set the URL of the published folder, such as `'/vendor/access-center'`. |
 | `rtl_locales` | `['ar', 'ckb', 'dv', 'fa', 'he', 'ku', 'ps', 'sd', 'ug', 'ur', 'yi']` | Locales shown right to left. |

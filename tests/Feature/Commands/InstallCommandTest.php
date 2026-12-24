@@ -28,6 +28,24 @@ it('publishes the config and a service provider with the gates', function (): vo
         ->and(File::get($this->providers))->toContain('App\Providers\AccessCenterServiceProvider::class');
 });
 
+it('registers the provider when the app imports its providers with use', function (): void {
+    File::put($this->providers, "<?php\n\nuse App\\Providers\\AppServiceProvider;\n\nreturn [\n    AppServiceProvider::class,\n];\n");
+
+    $this->artisan('access-center:install')
+        ->expectsConfirmation('Would you like to run the migrations now?', 'no')
+        ->assertSuccessful();
+
+    $providers = require $this->providers;
+
+    expect($providers)->toBe(['App\Providers\AccessCenterServiceProvider', 'App\Providers\AppServiceProvider']);
+
+    $this->artisan('access-center:install')
+        ->expectsConfirmation('Would you like to run the migrations now?', 'no')
+        ->assertSuccessful();
+
+    expect(require $this->providers)->toBe($providers);
+});
+
 it('is listed among the artisan commands', function (): void {
     $this->artisan('list')->expectsOutputToContain('access-center:install')->assertSuccessful();
 });

@@ -143,6 +143,9 @@ it('follows the theme setting', function (): void {
 
     Livewire::actingAs($admin)->test(Page::class)->assertSeeHtml('data-ac-theme="dark"');
 
+    config(['access-center.theme' => 'class']);
+    Livewire::actingAs($admin)->test(Page::class)->assertSeeHtml('data-ac-theme="class"');
+
     config(['access-center.theme' => 'purple']);
     Livewire::actingAs($admin)->test(Page::class)->assertSeeHtml('data-ac-theme="auto"');
 });

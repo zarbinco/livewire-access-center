@@ -64,8 +64,10 @@
     box-sizing: border-box;
 }
 
-/* Fallback palette, dark: forced, or following the operating system. */
-.ac[data-ac-theme="dark"] {
+/* Fallback palette, dark: forced, following a `dark` class on a parent such
+   as <html>, or following the operating system. */
+.ac[data-ac-theme="dark"],
+.dark .ac[data-ac-theme="class"] {
     --ac-fallback-bg: #161a22;
     --ac-fallback-surface: #1e232d;
     --ac-fallback-border: #343b48;

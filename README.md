@@ -31,21 +31,48 @@ A roles and permissions admin page for Laravel apps that use
 | PHP | 8.4 or later |
 | Laravel | 13 or later |
 | Livewire | 4.3 or later |
-| spatie/laravel-permission | 7 or 8, with its tables migrated |
+| spatie/laravel-permission | 7 or 8 |
+
+The page sits behind your app's sign-in (the `auth` middleware), so the app needs one, such as a
+Laravel starter kit.
 
 ## Installation
 
 ```bash
 composer require zarbinco/livewire-access-center
 php artisan access-center:install
-php artisan access-center:doctor
 ```
 
 `access-center:install` publishes `config/access-center.php` and `app/Providers/AccessCenterServiceProvider.php`
 (registered in `bootstrap/providers.php`), offers to publish spatie's migration when its tables are missing,
-and runs the migrations. `access-center:doctor` checks the setup and says what to fix.
+and runs the migrations.
 
-Then open `/access`. Who may open it is decided by two gates in the published provider. By default,
+If your user model does not use spatie's `HasRoles` trait yet, add it:
+
+```php
+use Spatie\Permission\Traits\HasRoles;
+
+class User extends Authenticatable
+{
+    use HasRoles;
+    // ...
+}
+```
+
+Give yourself the super role, for example in `php artisan tinker`:
+
+```php
+Spatie\Permission\Models\Role::findOrCreate('super-admin');
+App\Models\User::where('email', 'you@example.com')->first()->assignRole('super-admin');
+```
+
+Then check the setup, which says what to fix if anything is missing, and open `/access`:
+
+```bash
+php artisan access-center:doctor
+```
+
+Who may open the page is decided by two gates in the published provider. By default,
 only members of a super role pass them:
 
 ```php
@@ -58,16 +85,24 @@ People who pass `view` but not `manage` see a read-only page.
 
 ### First steps
 
-1. Name your super roles in `config/access-center.php` (`roles.super`, default `['super-admin']`). They always hold every permission; give them that in your app too, for example with `Gate::before`.
+1. Name your super roles in `config/access-center.php` (`roles.super`, default `['super-admin']`). They always hold every permission; give them that in your app too, for example with `Gate::before(fn ($user) => $user->hasRole('super-admin') ?: null);` in a service provider.
 2. If your code checks role names, list those roles in `roles.protected` so nobody renames or deletes them.
 3. If your permissions are defined in code, describe them in the config or an enum (see [the permission catalog](docs/extending.md#permission-catalog)) and create the missing ones with `php artisan access-center:sync`.
 4. Turn off what your app does not want, under `features`. Permission editing and direct permissions are off by default.
 
 ## Placing the page in your admin
 
-The page opens in its own minimal layout. To show it inside your admin layout, set `layout` to a Blade
-layout component that outputs `{{ $slot }}`, or to `['extends' => 'layouts.admin', 'section' => 'content']`
-for a classic `@yield` layout. You can also put the component in any page and set `path` to `null`:
+The page opens in its own minimal layout. To show it inside your admin layout, set `layout` in
+`config/access-center.php` to a Blade layout that outputs `{{ $slot }}`, or to
+`['extends' => 'layouts.admin', 'section' => 'content']` for a classic `@yield` layout.
+In an app made from Laravel's Livewire starter kit, that is:
+
+```php
+'layout' => 'layouts.app',
+'theme' => 'class', // dark when <html> has the class "dark", as Flux and Tailwind set it
+```
+
+You can also put the component in any page and set `path` to `null`:
 
 ```blade
 <livewire:access-center::page />

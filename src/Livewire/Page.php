@@ -328,6 +328,6 @@ final class Page extends Component
     {
         $theme = config('access-center.theme');
 
-        return in_array($theme, ['light', 'dark'], true) ? $theme : 'auto';
+        return in_array($theme, ['light', 'dark', 'class'], true) ? $theme : 'auto';
     }
 }
