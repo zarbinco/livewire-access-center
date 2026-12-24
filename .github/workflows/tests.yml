@@ -69,10 +69,30 @@ jobs:
           extensions: dom, curl, libxml, mbstring, zip, pdo, sqlite, pdo_sqlite, pdo_mysql, pdo_pgsql
           coverage: none
 
+      - name: Find the Composer cache folder
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer downloads
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-php${{ matrix.php }}-permission${{ matrix.permission }}-${{ matrix.stability }}-${{ hashFiles('composer.json') }}
+          restore-keys: |
+            composer-${{ runner.os }}-php${{ matrix.php }}-permission${{ matrix.permission }}-${{ matrix.stability }}-
+            composer-${{ runner.os }}-
+
       - name: Install dependencies
         run: |
           composer require "spatie/laravel-permission:${{ matrix.permission }}" --no-interaction --no-update
-          composer update --${{ matrix.stability }} --prefer-dist --no-interaction --no-progress
+          # GitHub sometimes refuses downloads (HTTP 429) when many jobs start
+          # at once; files already downloaded stay in Composer's cache.
+          for attempt in 1 2 3; do
+            composer update --${{ matrix.stability }} --prefer-dist --no-interaction --no-progress && break
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            echo "::warning::Composer could not download everything (attempt $attempt). Trying again in 30 seconds."
+            sleep 30
+          done
 
       - name: Run the tests
         run: vendor/bin/pest --ci

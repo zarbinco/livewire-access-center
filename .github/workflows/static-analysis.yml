@@ -28,8 +28,27 @@ jobs:
           php-version: '8.4'
           coverage: none
 
+      - name: Find the Composer cache folder
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer downloads
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-analyse-${{ hashFiles('composer.json') }}
+          restore-keys: composer-${{ runner.os }}-
+
       - name: Install dependencies
-        run: composer update --prefer-stable --prefer-dist --no-interaction --no-progress
+        run: |
+          # GitHub sometimes refuses downloads (HTTP 429); files already
+          # downloaded stay in Composer's cache.
+          for attempt in 1 2 3; do
+            composer update --prefer-stable --prefer-dist --no-interaction --no-progress && break
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            echo "::warning::Composer could not download everything (attempt $attempt). Trying again in 30 seconds."
+            sleep 30
+          done
 
       - name: Larastan
         run: vendor/bin/phpstan analyse --memory-limit=1G --error-format=github
