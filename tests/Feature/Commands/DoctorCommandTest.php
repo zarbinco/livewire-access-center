@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Zarbinco\AccessCenter\Facades\AccessCenter;
 use Zarbinco\AccessCenter\Support\DefaultGates;
@@ -106,4 +107,44 @@ it('reports the font, and warns about one it cannot use', function (): void {
 
     config(['access-center.font' => 'Inter; color: red']);
     $this->artisan('access-center:doctor')->expectsOutputToContain('Not a plain CSS font-family list');
+});
+
+it('checks the UI kit against the app\'s Tailwind build', function (): void {
+    $css = resource_path('css/app.css');
+
+    try {
+        $this->artisan('access-center:doctor')->expectsOutputToContain('native: the package\'s own CSS.');
+
+        config(['access-center.ui' => 'bootstrap']);
+        $this->artisan('access-center:doctor')->expectsOutputToContain('Unknown kit [bootstrap]');
+
+        config(['access-center.ui' => 'mary', 'access-center.layout' => 'component-layout']);
+        $this->artisan('access-center:doctor')->expectsOutputToContain('No stylesheet in resources/css, resources/sass or resources/scss loads Tailwind CSS v4.');
+
+        File::ensureDirectoryExists(dirname($css));
+        File::put($css, "@import 'tailwindcss';\n");
+        $this->artisan('access-center:doctor')->expectsOutputToContain("../../vendor/zarbinco/livewire-access-center/resources/ui'; to resources/css/app.css, then rebuild.");
+        $this->artisan('access-center:doctor')->expectsOutputToContain('The mary kit needs daisyUI 5 in resources/css/app.css.');
+
+        File::put($css, "@import 'tailwindcss';\n@plugin \"daisyui\";\n@source '../../vendor/zarbinco/livewire-access-center/resources/views';\n");
+        $this->artisan('access-center:doctor')->expectsOutputToContain('mary: daisyUI classes, compiled by your Tailwind build.');
+
+        config(['access-center.layout' => null]);
+        $this->artisan('access-center:doctor')->expectsOutputToContain('The package\'s own layout loads no Tailwind build');
+    } finally {
+        File::deleteDirectory(resource_path('css'));
+    }
+});
+
+it('does not ask for a layout when the app shows the page in its own', function (): void {
+    $css = resource_path('css/app.css');
+    File::ensureDirectoryExists(dirname($css));
+    File::put($css, "@import 'tailwindcss';\n@source '../../vendor/zarbinco/livewire-access-center/resources/views';\n");
+    config(['access-center.ui' => 'tailwind', 'access-center.path' => null, 'access-center.layout' => null]);
+
+    try {
+        $this->artisan('access-center:doctor')->expectsOutputToContain('tailwind: Tailwind utilities, compiled by your build.');
+    } finally {
+        File::deleteDirectory(resource_path('css'));
+    }
 });

@@ -49,3 +49,35 @@ it('registers the provider when the app imports its providers with use', functio
 it('is listed among the artisan commands', function (): void {
     $this->artisan('list')->expectsOutputToContain('access-center:install')->assertSuccessful();
 });
+
+it('asks for a UI kit when the app builds Tailwind CSS, and sets it up', function (): void {
+    $css = resource_path('css/app.css');
+    File::ensureDirectoryExists(dirname($css));
+    File::put($css, "@import 'tailwindcss';\n@plugin \"daisyui\";\n");
+
+    try {
+        $this->artisan('access-center:install')
+            ->expectsConfirmation('Would you like to run the migrations now?', 'no')
+            ->expectsChoice('Which UI kit should the Access Center page use?', 'mary', [
+                'native' => 'native: the package\'s own CSS',
+                'mary' => 'mary: daisyUI classes, like maryUI',
+                'tailwind' => 'tailwind: Tailwind CSS utilities',
+            ])
+            ->expectsOutputToContain('Added the package\'s views to the @source lines of resources/css/app.css.')
+            ->assertSuccessful();
+
+        expect(File::get(config_path('access-center.php')))->toContain("'ui' => 'mary',")
+            ->and(File::get($css))->toContain("@source '../../vendor/zarbinco/livewire-access-center/resources/views';");
+    } finally {
+        File::deleteDirectory(resource_path('css'));
+    }
+});
+
+it('keeps the native kit without asking when the app has no Tailwind build', function (): void {
+    $this->artisan('access-center:install')
+        ->doesntExpectOutputToContain('Which UI kit')
+        ->expectsConfirmation('Would you like to run the migrations now?', 'no')
+        ->assertSuccessful();
+
+    expect(File::get(config_path('access-center.php')))->toContain("'ui' => 'native',");
+});

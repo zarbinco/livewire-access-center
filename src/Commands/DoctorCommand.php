@@ -15,6 +15,7 @@ use Zarbinco\AccessCenter\Roles\DatabaseRoleDetailsStore;
 use Zarbinco\AccessCenter\Roles\LabelColumnRoleDetailsStore;
 use Zarbinco\AccessCenter\Support\DefaultGates;
 use Zarbinco\AccessCenter\Support\PermissionTables;
+use Zarbinco\AccessCenter\Support\Ui;
 
 /**
  * Checks the setup and says what to fix: the spatie tables, the guard and
@@ -49,6 +50,7 @@ final class DoctorCommand extends Command
         $this->catalog($accessCenter, $tables);
         $this->page($accessCenter, $config, $views);
         $this->icons($accessCenter, $config);
+        $this->ui($accessCenter, $config);
         $this->features($accessCenter);
 
         $this->newLine();
@@ -347,6 +349,48 @@ final class DoctorCommand extends Command
         if ($broken !== []) {
             $this->add('warn', 'Icons', 'Cannot be shown: '.implode(', ', $broken).'. Check the file paths, or install blade-icons.');
         }
+    }
+
+    private function ui(AccessCenter $accessCenter, Repository $config): void
+    {
+        $ui = new Ui($config);
+        $kit = $ui->kit();
+        $configured = $config->get('access-center.ui');
+
+        if ($configured !== null && $configured !== $kit) {
+            $this->add('warn', 'UI kit', 'Unknown kit ['.(is_string($configured) ? $configured : get_debug_type($configured)).'], so the native one is used. Use native, mary or tailwind.');
+
+            return;
+        }
+
+        if ($kit === 'native') {
+            $this->add('ok', 'UI kit', 'native: the package\'s own CSS.');
+
+            return;
+        }
+
+        $css = UiKitSetup::stylesheet(resource_path());
+        $stylesheet = $css === null ? '' : (string) file_get_contents($css);
+        $name = $css === null ? 'resources/css/app.css' : UiKitSetup::relative(base_path(), $css);
+        $problems = [];
+
+        if ($accessCenter->path() !== null && $config->get('access-center.layout') === null) {
+            $problems[] = 'The package\'s own layout loads no Tailwind build: set layout to your app\'s layout.';
+        }
+
+        if ($css === null) {
+            $problems[] = 'No stylesheet in resources/css, resources/sass or resources/scss loads Tailwind CSS v4.';
+        } elseif (! UiKitSetup::hasSources($stylesheet)) {
+            $problems[] = 'Add '.implode(' and ', UiKitSetup::sources($css, base_path())).' to '.$name.', then rebuild.';
+        }
+
+        if ($kit === 'mary' && $css !== null && ! str_contains($stylesheet, 'daisyui')) {
+            $problems[] = 'The mary kit needs daisyUI 5 in '.$name.'.';
+        }
+
+        $problems === []
+            ? $this->add('ok', 'UI kit', $kit === 'mary' ? 'mary: daisyUI classes, compiled by your Tailwind build.' : 'tailwind: Tailwind utilities, compiled by your build.')
+            : $this->add('warn', 'UI kit '.$kit, implode(' ', $problems));
     }
 
     private function features(AccessCenter $accessCenter): void

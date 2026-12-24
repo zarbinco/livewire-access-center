@@ -18,7 +18,7 @@ A roles and permissions admin page for Laravel apps that use
 - **Ctrl K search** for roles, permissions, people and actions; full keyboard use; light and dark themes.
 - **Safe by default.** Every feature can be turned off, every action checks its own Laravel gate on the server, and guardrails always apply: someone keeps a super role, super roles keep every permission, and protected roles keep their names.
 - **Any language.** English by default, every text in language files, right-to-left layout supported (a Persian translation ships with the package).
-- **Nothing to build.** The page brings its own CSS and uses the Alpine.js that ships with Livewire. It takes your daisyUI theme colours when you use daisyUI, and it works without Tailwind.
+- **Nothing to build, or your own look.** The page brings its own CSS and uses the Alpine.js that ships with Livewire, so it works without Tailwind. Apps with Tailwind CSS v4 can draw the controls with Tailwind utilities, or with daisyUI classes like maryUI's components (see [UI kits](#ui-kits)).
 
 | Map | People | Findings |
 | --- | --- | --- |
@@ -110,6 +110,42 @@ You can also put the component in any page and set `path` to `null`:
 
 Other pages can link straight to a view, a person or a role:
 `/access?view=people&person=12`, `/access?role=3`.
+
+## UI kits
+
+The page's layout always comes from the package's own CSS. Its controls (buttons, fields, switches,
+badges, tabs, tiles and alerts) are drawn by one of three kits, set with `ui` in `config/access-center.php`:
+
+| Kit | Controls | Needs |
+| --- | --- | --- |
+| `native` (default) | The package's own CSS | Nothing |
+| `tailwind` | Tailwind CSS utilities, for apps such as the Laravel starter kits with Flux | Tailwind CSS v4 |
+| `mary` | daisyUI 5 classes, the ones maryUI's components render, so the controls take your daisyUI theme | Tailwind CSS v4 and daisyUI 5 |
+
+`tailwind` and `mary` are compiled by your app's build, so the stylesheet that loads Tailwind needs the
+package's views as sources (the paths are relative to that stylesheet):
+
+```css
+@source '../../vendor/zarbinco/livewire-access-center/resources/views';
+@source '../../vendor/zarbinco/livewire-access-center/resources/ui';
+```
+
+`access-center:install` asks for the kit when your app builds Tailwind CSS v4 and adds these lines for you,
+also when the stylesheet is a Sass file under `resources/sass`. Then run `npm run build`, and show the page in
+your own layout (`layout`, or `path` set to `null`), since the package's own layout loads no Tailwind build.
+`php artisan access-center:doctor` checks all of this.
+
+To change the classes of one element, name it in `ui_classes` as it is named in the kit's file
+(`resources/ui/mary.php` or `resources/ui/tailwind.php`), and add the file with your classes to `@source` too:
+
+```php
+'ui' => 'mary',
+'ui_classes' => [
+    'button button-primary' => 'btn btn-sm btn-accent',
+],
+```
+
+To use your layout's font, set `'font' => 'inherit'`.
 
 ## Documentation
 

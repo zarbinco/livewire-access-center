@@ -15,6 +15,7 @@ use Zarbinco\AccessCenter\Commands\DoctorCommand;
 use Zarbinco\AccessCenter\Commands\PermissionTablesCheck;
 use Zarbinco\AccessCenter\Commands\ProviderRegistration;
 use Zarbinco\AccessCenter\Commands\SyncCommand;
+use Zarbinco\AccessCenter\Commands\UiKitSetup;
 use Zarbinco\AccessCenter\Support\Assets;
 use Zarbinco\AccessCenter\Support\DefaultGates;
 use Zarbinco\AccessCenter\Support\Features;
@@ -49,6 +50,8 @@ final class AccessCenterServiceProvider extends PackageServiceProvider
                         if (! ProviderRegistration::ensure($command->getLaravel())) {
                             $command->warn('  Add App\\Providers\\AccessCenterServiceProvider::class to bootstrap/providers.php.');
                         }
+
+                        UiKitSetup::run($command, $command->getLaravel());
 
                         $command->newLine();
                         $command->line('  Next: check the setup with <info>php artisan access-center:doctor</info>.');
