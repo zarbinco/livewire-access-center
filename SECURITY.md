@@ -2,7 +2,11 @@
 
 ## Supported versions
 
-The package is not released yet. Until 1.0, security fixes go into the latest 0.x release only.
+Until 1.0, security fixes go into the latest 0.x release only.
+
+| Version | Supported |
+| --- | --- |
+| 0.1.x | Yes |
 
 ## Reporting a vulnerability
 

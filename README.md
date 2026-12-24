@@ -3,7 +3,7 @@
 A roles and permissions admin page for Laravel apps that use
 [spatie/laravel-permission](https://github.com/spatie/laravel-permission), built with Livewire.
 
-> **Status:** not released yet. The API and configuration may still change before 1.0.
+> **Status:** 0.x, early releases. The API and configuration may still change before 1.0; breaking changes are listed in the [changelog](CHANGELOG.md).
 
 ![The Matrix view: roles across, permissions down](docs/images/matrix.png)
 

@@ -6,6 +6,10 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-24
+
+First release.
+
 ### Added
 
 - Package skeleton: service provider, configuration file, feature switches and English and Persian language files.
@@ -37,3 +41,6 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Names and labels in right-to-left texts are isolated, so left-to-right names keep their place.
 - `theme` may be `'class'`: dark when `<html>` has the class `dark`, as Flux and Tailwind's class-based dark mode set it.
 - Documentation: a README that takes a new app from install to a working page, a guide to every configuration key (`docs/configuration.md`), a guide to plugging in your own catalog, people directory, role details store, notifier, findings, icons and gates, with the PHP API and events (`docs/extending.md`), a security policy and a contributing guide.
+
+[Unreleased]: https://github.com/zarbinco/livewire-access-center/compare/0.1.0...HEAD
+[0.1.0]: https://github.com/zarbinco/livewire-access-center/releases/tag/0.1.0
