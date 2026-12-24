@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 namespace Zarbinco\AccessCenter\Livewire;
 
+use ArgumentCountError;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Throwable;
+use TypeError;
+use Zarbinco\AccessCenter\Data\Snapshot;
 use Zarbinco\AccessCenter\Facades\AccessCenter;
 use Zarbinco\AccessCenter\Support\Assets;
 
@@ -42,13 +47,17 @@ final class Page extends Component
 
     public function render(): View
     {
+        $snapshot = AccessCenter::snapshot();
+        $readOnly = Gate::denies(AccessCenter::ability('manage'));
+
         $view = view('access-center::livewire.page', [
             'views' => $this->enabledViews(),
-            'readOnly' => Gate::denies(AccessCenter::ability('manage')),
-            'stats' => $this->stats(),
+            'readOnly' => $readOnly,
+            'stats' => $this->stats($snapshot),
             'rtl' => AccessCenter::isRtl(app()->getLocale()),
             'theme' => $this->theme(),
             'assets' => app(Assets::class),
+            'client' => $this->client($snapshot, $readOnly),
         ]);
 
         $layout = config('access-center.layout');
@@ -83,12 +92,80 @@ final class Page extends Component
     }
 
     /**
+     * What the page's script needs: the snapshot, which features are on,
+     * which actions the viewer may take, the texts, icons and colours.
+     *
+     * @return array<string, mixed>
+     */
+    private function client(Snapshot $snapshot, bool $readOnly): array
+    {
+        $icons = AccessCenter::icons();
+        $names = array_values(array_unique([
+            ...$icons->roleChoices(),
+            ...array_filter(array_column($snapshot->roles, 'icon'), is_string(...)),
+        ]));
+        $svgs = [];
+
+        foreach ($names as $name) {
+            $svg = $icons->svg($name);
+
+            if ($svg !== '') {
+                $svgs[$name] = $svg;
+            }
+        }
+
+        $copy = __('access-center::messages.ui');
+        $colors = config('access-center.roles.colors');
+
+        return [
+            'snapshot' => [...$snapshot->toArray(), 'actor' => Auth::id()],
+            'locale' => str_replace('_', '-', app()->getLocale()),
+            'features' => AccessCenter::features()->all(),
+            'can' => $readOnly ? [] : $this->abilities(),
+            'readOnly' => $readOnly,
+            'copy' => is_array($copy) ? $copy : [],
+            'icons' => $svgs,
+            'iconChoices' => $icons->roleChoices(),
+            'colors' => is_array($colors) ? array_values(array_filter($colors, is_string(...))) : [],
+            'reserved' => AccessCenter::protectedRoles(),
+        ];
+    }
+
+    /**
+     * Which actions the viewer may take, to hide what they cannot do. The
+     * server checks each action again, with its subject, when it is applied.
+     *
+     * @return array<string, bool>
+     */
+    private function abilities(): array
+    {
+        $can = [];
+
+        foreach (array_keys(AccessCenter::features()->all()) as $action) {
+            if (str_starts_with($action, 'views.') || in_array($action, ['findings', 'command_palette', 'sessions.online'], true)) {
+                continue;
+            }
+
+            try {
+                $can[$action] = Gate::allows(AccessCenter::ability($action));
+            } catch (Throwable $exception) {
+                // A gate that needs its subject is decided when the change is applied.
+                if (! $exception instanceof ArgumentCountError && ! $exception instanceof TypeError) {
+                    throw $exception;
+                }
+
+                $can[$action] = true;
+            }
+        }
+
+        return $can;
+    }
+
+    /**
      * @return array{roles: int, permissions: int, people: int}
      */
-    private function stats(): array
+    private function stats(Snapshot $snapshot): array
     {
-        $snapshot = AccessCenter::snapshot();
-
         return [
             'roles' => count($snapshot->roles),
             'permissions' => count($snapshot->permissions),

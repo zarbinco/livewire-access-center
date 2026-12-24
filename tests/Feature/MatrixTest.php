@@ -1,0 +1,110 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Support\Facades\Gate;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
+use Workbench\App\Models\User;
+use Zarbinco\AccessCenter\Facades\AccessCenter;
+use Zarbinco\AccessCenter\Livewire\Page;
+
+/**
+ * The settings the page hands to its script, read back from the page.
+ *
+ * @return array<string, mixed>
+ */
+function clientConfig(string $html): array
+{
+    preg_match('/<script type="application\/json" data-ac-config>(.*?)<\/script>/s', $html, $match);
+
+    expect($match)->not->toBeEmpty();
+
+    return json_decode($match[1], true, flags: JSON_THROW_ON_ERROR);
+}
+
+it('hands the snapshot and its settings to the page script', function (): void {
+    $admin = samplePerson('admin@example.com');
+    $html = Livewire::actingAs($admin)->test(Page::class)->html();
+    $client = clientConfig($html);
+
+    expect($client['snapshot'])->toBe([...AccessCenter::snapshot()->toArray(), 'actor' => $admin->getKey()])
+        ->and($client['locale'])->toBe('en')
+        ->and($client['readOnly'])->toBeFalse()
+        ->and($client['features'])->toBe(AccessCenter::features()->all())
+        ->and($client['copy']['people'])->toBe(['one' => ':count person', 'other' => ':count people'])
+        ->and($client['colors'])->toBe(config('access-center.roles.colors'))
+        ->and($client['iconChoices'])->toBe(AccessCenter::icons()->roleChoices())
+        ->and($client['reserved'])->toBe(['super-admin']);
+});
+
+it('sends the icons people can pick and the icons roles use', function (): void {
+    $admin = samplePerson('admin@example.com');
+    AccessCenter::changes()->updateRole(Role::findByName('editor', 'web'), icon: 'truck')->apply($admin);
+    config(['access-center.roles.icons' => ['key', 'star']]);
+
+    $client = clientConfig(Livewire::actingAs($admin)->test(Page::class)->html());
+
+    expect(array_keys($client['icons']))->toEqualCanonicalizing(['key', 'star', 'truck'])
+        ->and($client['icons']['truck'])->toStartWith('<svg')
+        ->and($client['iconChoices'])->toBe(['key', 'star']);
+});
+
+it('tells the script which actions the viewer may take', function (): void {
+    Gate::define('access-center.roles.delete', fn (User $user): bool => false);
+    Gate::define('access-center.people.assign', fn (User $user, User $person, Role $role): bool => true);
+    config([
+        'access-center.abilities.roles.delete' => 'access-center.roles.delete',
+        'access-center.abilities.people.assign' => 'access-center.people.assign',
+    ]);
+    AccessCenter::features()->enable('permissions.create');
+
+    $can = clientConfig(Livewire::actingAs(samplePerson('admin@example.com'))->test(Page::class)->html())['can'];
+
+    expect($can['roles.create'])->toBeTrue()
+        ->and($can['roles.delete'])->toBeFalse()
+        // A gate that needs its subject is decided when the change is applied.
+        ->and($can['people.assign'])->toBeTrue()
+        ->and($can['permissions.create'])->toBeTrue()
+        ->and($can)->not->toHaveKeys(['views.matrix', 'findings', 'command_palette', 'sessions.online']);
+});
+
+it('allows no actions on a read-only page', function (): void {
+    Gate::define('access-center.view', fn (User $user): bool => $user->hasRole(['super-admin', 'support']));
+
+    $client = clientConfig(Livewire::actingAs(samplePerson('support@example.com'))->test(Page::class)->html());
+
+    expect($client['readOnly'])->toBeTrue()->and($client['can'])->toBe([]);
+});
+
+it('keeps text from the database from closing the settings script', function (): void {
+    $admin = samplePerson('admin@example.com');
+    AccessCenter::changes()->updateRole(Role::findByName('editor', 'web'), label: '</script><script>alert(1)</script>')->apply($admin);
+
+    $html = Livewire::actingAs($admin)->test(Page::class)->html();
+
+    expect($html)->not->toContain('<script>alert(1)')
+        ->and(collect(clientConfig($html)['snapshot']['roles'])->firstWhere('name', 'editor')['label'])
+        ->toBe('</script><script>alert(1)</script>');
+});
+
+it('sends the texts of the page language', function (): void {
+    app()->setLocale('fa');
+
+    $client = clientConfig(Livewire::actingAs(samplePerson('admin@example.com'))->test(Page::class)->html());
+
+    expect($client['locale'])->toBe('fa')
+        ->and($client['copy']['matrix']['cell']['on'])->toBe('دارد');
+});
+
+it('draws the matrix in the matrix view only', function (): void {
+    $admin = samplePerson('admin@example.com');
+
+    Livewire::actingAs($admin)
+        ->test(Page::class)
+        ->set('view', 'matrix')
+        ->assertSeeHtml('class="ac-matrix"')
+        ->assertSeeHtml('aria-label="Which role has which permission"')
+        ->set('view', 'people')
+        ->assertDontSeeHtml('class="ac-matrix"');
+});

@@ -59,4 +59,35 @@ return [
         'color' => 'colour',
         'icon' => 'icon',
     ],
+
+    // Texts the page's script shows. :count is replaced with a number; keys
+    // with 'one' and 'other' follow the plural rules of the language.
+    'ui' => [
+        'or' => ' or ',
+        'list_separator' => ', ',
+        'people' => ['one' => ':count person', 'other' => ':count people'],
+        'permissions' => ['one' => ':count permission', 'other' => ':count permissions'],
+        'nobody' => 'Nobody yet',
+        'every_permission' => 'Every permission',
+        'kinds' => [
+            'super' => 'Super role',
+            'protected' => 'Protected',
+            'custom' => 'Custom',
+        ],
+        'sensitive' => 'Sensitive',
+        'ungrouped' => 'Other',
+        'matrix' => [
+            'label' => 'Which role has which permission',
+            'permission' => 'Permission',
+            'empty' => 'There are no roles or permissions in this guard yet.',
+            'cell' => [
+                'on' => 'has it',
+                'off' => 'does not have it',
+                'add' => 'will get it',
+                'rem' => 'will lose it',
+                'auto' => 'has every permission',
+            ],
+            'needs' => 'Also needs :requirement.',
+        ],
+    ],
 ];

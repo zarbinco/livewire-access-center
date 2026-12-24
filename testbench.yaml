@@ -16,7 +16,7 @@ migrations:
   - workbench/database/migrations
 
 seeders:
-  - Workbench\Database\Seeders\DatabaseSeeder
+  - Workbench\Database\Seeders\DemoSeeder
 
 workbench:
   start: '/login'
@@ -33,6 +33,6 @@ workbench:
     - db-wipe
     - migrate-fresh:
         --seed: true
-        --seeder: Workbench\Database\Seeders\DatabaseSeeder
+        --seeder: Workbench\Database\Seeders\DemoSeeder
   assets: []
   sync: []

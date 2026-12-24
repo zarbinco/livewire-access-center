@@ -1,0 +1,61 @@
+{{-- Roles across, permissions down. Drawn by the page's script from the snapshot, so staged changes show at once. --}}
+<div class="ac-matrix-wrap" wire:ignore>
+    <p class="ac-empty" x-show="!draft.roles.length && !draft.permissions.length" x-cloak>{{ __('access-center::messages.ui.matrix.empty') }}</p>
+
+    <div class="ac-matrix-scroll" x-show="draft.roles.length || draft.permissions.length">
+        <table class="ac-matrix" aria-label="{{ __('access-center::messages.ui.matrix.label') }}" x-on:keydown="onMatrixKey($event)">
+            <thead>
+                <tr>
+                    <th scope="col" class="ac-matrix-corner">{{ __('access-center::messages.ui.matrix.permission') }}</th>
+                    <template x-for="role in draft.roles" :key="role.id">
+                        <th scope="col" class="ac-matrix-role" :style="roleStyle(role)" :data-kind="role.kind">
+                            <span class="ac-role-head">
+                                <span class="ac-glyph" aria-hidden="true">
+                                    <template x-if="roleIcon(role)"><span class="ac-glyph-icon" x-html="roleIcon(role)"></span></template>
+                                    <template x-if="!roleIcon(role)"><span x-text="initial(role.label)"></span></template>
+                                </span>
+                                <span class="ac-role-head-label" x-text="role.label"></span>
+                                <span class="ac-role-head-meta">
+                                    <span x-text="rolePeople(role)"></span>
+                                    <span x-text="rolePermissions(role)"></span>
+                                </span>
+                            </span>
+                        </th>
+                    </template>
+                </tr>
+            </thead>
+            <template x-for="group in groups" :key="group.key">
+                <tbody>
+                    <tr class="ac-matrix-group">
+                        <th scope="colgroup" :colspan="draft.roles.length + 1"><span class="ac-matrix-group-label" x-text="group.label"></span></th>
+                    </tr>
+                    <template x-for="permission in group.permissions" :key="permission.name">
+                        <tr>
+                            <th scope="row" class="ac-matrix-permission" :title="permission.description ?? null">
+                                <span class="ac-permission-label" x-text="permission.label"></span>
+                                <span class="ac-permission-name" x-show="permission.label !== permission.name" x-text="permission.name"></span>
+                                <span class="ac-tag ac-tag-sensitive" x-show="permission.sensitive">{{ __('access-center::messages.ui.sensitive') }}</span>
+                            </th>
+                            <template x-for="(role, column) in draft.roles" :key="role.id">
+                                <td class="ac-matrix-cell" :style="roleStyle(role)">
+                                    <span
+                                        class="ac-cell"
+                                        data-ac-cell
+                                        :data-row="permission.row"
+                                        :data-column="column"
+                                        :data-state="cellState(role, permission.name)"
+                                        :data-unmet="unmet(role, permission).length ? 'true' : null"
+                                        :title="unmetText(role, permission) || null"
+                                    >
+                                        <span class="ac-cell-mark" aria-hidden="true"></span>
+                                        <span class="ac-sr-only" x-text="cellText(role, permission)"></span>
+                                    </span>
+                                </td>
+                            </template>
+                        </tr>
+                    </template>
+                </tbody>
+            </template>
+        </table>
+    </div>
+</div>

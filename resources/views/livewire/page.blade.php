@@ -10,6 +10,8 @@
         <script src="{{ $assets->url('access-center.js') }}"></script>
     @endassets
 
+    <script type="application/json" data-ac-config>@json($client)</script>
+
     <header class="ac-header">
         <div class="ac-heading">
             <h1 class="ac-title">{{ __('access-center::messages.title') }}</h1>
@@ -29,7 +31,7 @@
         @foreach ($stats as $key => $value)
             <div class="ac-stat">
                 <dt class="ac-stat-label">{{ __('access-center::messages.stats.'.$key) }}</dt>
-                <dd class="ac-stat-value">{{ \Zarbinco\AccessCenter\Facades\AccessCenter::formatNumber($value) }}</dd>
+                <dd class="ac-stat-value" x-text="number(stats.{{ $key }})">{{ \Zarbinco\AccessCenter\Facades\AccessCenter::formatNumber($value) }}</dd>
             </div>
         @endforeach
     </dl>
@@ -53,7 +55,11 @@
         </div>
 
         <section class="ac-panel" id="ac-panel" role="tabpanel" aria-labelledby="ac-tab-{{ $view }}" wire:key="ac-panel-{{ $view }}">
-            <p class="ac-empty">{{ __('access-center::messages.coming_soon') }}</p>
+            @if ($view === 'matrix')
+                @include('access-center::livewire.partials.matrix')
+            @else
+                <p class="ac-empty">{{ __('access-center::messages.coming_soon') }}</p>
+            @endif
         </section>
     @endif
 </div>

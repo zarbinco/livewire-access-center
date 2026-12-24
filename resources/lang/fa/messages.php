@@ -59,4 +59,33 @@ return [
         'color' => 'رنگ',
         'icon' => 'نماد',
     ],
+
+    'ui' => [
+        'or' => ' یا ',
+        'list_separator' => '، ',
+        'people' => ['one' => ':count نفر', 'other' => ':count نفر'],
+        'permissions' => ['one' => ':count دسترسی', 'other' => ':count دسترسی'],
+        'nobody' => 'هنوز کسی ندارد',
+        'every_permission' => 'همهٔ دسترسی‌ها',
+        'kinds' => [
+            'super' => 'نقش ارشد',
+            'protected' => 'محافظت‌شده',
+            'custom' => 'سفارشی',
+        ],
+        'sensitive' => 'حساس',
+        'ungrouped' => 'سایر',
+        'matrix' => [
+            'label' => 'کدام نقش کدام دسترسی را دارد',
+            'permission' => 'دسترسی',
+            'empty' => 'هنوز در این گارد نقش یا دسترسی‌ای نیست.',
+            'cell' => [
+                'on' => 'دارد',
+                'off' => 'ندارد',
+                'add' => 'خواهد گرفت',
+                'rem' => 'از دست می‌دهد',
+                'auto' => 'همهٔ دسترسی‌ها را دارد',
+            ],
+            'needs' => 'به :requirement هم نیاز دارد.',
+        ],
+    ],
 ];
