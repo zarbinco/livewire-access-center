@@ -1014,3 +1014,46 @@ test('says so when the viewer searched too often', async () => {
     assert.equal(page.finder.limited, true);
     assert.deepEqual(page.finder.results, []);
 });
+
+test('the map follows the pointer, else the open panel', () => {
+    const page = peopleEditor();
+
+    assert.equal(page.mapActive, null);
+
+    page.select(2);
+    assert.deepEqual(page.mapActive, { type: 'role', id: 2 });
+
+    page.hoverMap('person', 3);
+    page.mapLit = page.mapLinks;
+    assert.equal(page.mapState('person', 3), 'current');
+    assert.equal(page.mapState('role', 2), 'lit');
+    assert.equal(page.mapState('role', 3), null);
+    assert.equal(page.mapState('permission', 'posts.publish'), 'lit');
+
+    page.leaveMap();
+    page.selectPermission(1);
+    assert.deepEqual(page.mapActive, { type: 'permission', id: 'posts.view' });
+});
+
+test('draws a line for each link between the items on the page', () => {
+    const page = peopleEditor();
+    const item = (key, left, top) => ({ dataset: { mapKey: key }, getBoundingClientRect: () => ({ left, right: left + 100, top, bottom: top + 20 }) });
+    const box = {
+        getBoundingClientRect: () => ({ left: 0, top: 0 }),
+        querySelectorAll: () => [item('person:3', 0, 0), item('role:2', 200, 40), item('permission:posts.view', 400, 0)],
+    };
+    const svg = { parentElement: box, innerHTML: '' };
+    page.$refs = { mapLines: svg };
+
+    page.hoverMap('person', 3);
+    page.mapLit = page.mapLinks;
+    page.drawMap();
+
+    assert.equal((svg.innerHTML.match(/<path /g) ?? []).length, 2, 'items not on the page get no line');
+    assert.match(svg.innerHTML, /data-kind="role" d="M100 10 C150 10 150 50 200 50"/);
+
+    page.leaveMap();
+    page.mapLit = page.mapLinks;
+    page.drawMap();
+    assert.equal(svg.innerHTML, '');
+});

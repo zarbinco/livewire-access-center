@@ -154,3 +154,14 @@ it('has a person panel for everyone who may view', function (): void {
         ->assertSeeHtml('id="ac-person-sheet"')
         ->assertSeeHtml('Remove all access');
 });
+
+it('draws the map in the map view only', function (): void {
+    Livewire::actingAs(samplePerson('admin@example.com'))
+        ->test(Page::class)
+        ->set('view', 'map')
+        ->assertSeeHtml('<div class="ac-map-wrap" wire:ignore')
+        ->assertSeeHtml('x-ref="mapLines"')
+        ->assertDontSeeHtml('access-center::messages')
+        ->set('view', 'people')
+        ->assertDontSeeHtml('class="ac-map-wrap"');
+});

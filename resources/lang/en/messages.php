@@ -24,7 +24,6 @@ return [
     'read_only_badge' => 'Read only',
     'read_only' => 'You can look around, but you cannot change anything here.',
     'no_views' => 'Every view of this page is turned off in the configuration.',
-    'coming_soon' => 'This view is being built.',
 
     'applied' => 'Changes applied.',
     'signed_out' => '{0} :name had no open sessions.|{1} :name was signed out of 1 session.|[2,*] :name was signed out of :count sessions.',
@@ -105,6 +104,12 @@ return [
             'people' => 'People who have it directly',
             'delete' => 'Delete permission',
             'delete_confirm' => 'Delete “:name”? Every role and person loses it when you apply the changes, and code that checks it stops matching.',
+        ],
+        'map' => [
+            'hint' => 'Point at or open a person, role or permission to see what it is linked to.',
+            'people' => 'People',
+            'roles' => 'Roles',
+            'permissions' => 'Permissions',
         ],
         'people_view' => [
             'label' => 'People with access',

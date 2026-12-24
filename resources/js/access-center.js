@@ -5,6 +5,7 @@
 
 import { buildChangeSet, countChanges, describeChanges, isNewPermission, isNewRole, rebase } from './lib/changes.js';
 import { autoColor, cellState, clone, findById, initial, membersOf, permissionGroups, sameId, unmetRequirements } from './lib/model.js';
+import { linkPath, mapLinks } from './lib/map.js';
 import { createText } from './lib/text.js';
 
 const TAB_KEYS = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
@@ -103,6 +104,12 @@ export function accessCenter() {
         selectedPersonId: null,
         peopleQuery: '',
         peopleRole: '',
+        /** The person, role or permission pointed at in the Map view. */
+        mapHover: null,
+        /** What the map lights up, worked out once for each change. */
+        mapLit: mapLinks(null, { roles: [], permissions: [], people: [] }),
+        mapFrame: null,
+        mapObserver: null,
         /** "Sign out everywhere" in the person panel. */
         signOut: { id: null, confirming: false, busy: false, error: null },
         /** The dialog that finds someone to add, to the page or to a role. */
@@ -145,6 +152,9 @@ export function accessCenter() {
         },
 
         destroy() {
+            this.mapObserver?.disconnect();
+            this.mapObserver = null;
+
             for (const [target, name, listener] of this.leaveGuards) {
                 target.removeEventListener(name, listener);
             }
@@ -1033,6 +1043,106 @@ export function accessCenter() {
             if (person && role && person.roles.some((id) => sameId(id, roleId))) {
                 this.toggleRole(personId, roleId);
             }
+        },
+
+        /* Map */
+
+        /** The one the map is about: the one pointed at, or the open panel. */
+        get mapActive() {
+            if (this.mapHover) {
+                return this.mapHover;
+            }
+
+            if (this.selectedPersonId !== null) {
+                return { type: 'person', id: this.selectedPersonId };
+            }
+
+            if (this.selected !== null) {
+                return { type: 'role', id: this.selected };
+            }
+
+            const permission = this.selectedPermission;
+
+            return permission ? { type: 'permission', id: permission.name } : null;
+        },
+
+        get mapLinks() {
+            return mapLinks(this.mapActive, this.draft);
+        },
+
+        /** 'current' for the one in focus, 'lit' for what it is linked to, else null. */
+        mapState(type, id) {
+            const active = this.mapActive;
+
+            if (active && active.type === type && (type === 'permission' ? active.id === id : sameId(active.id, id))) {
+                return 'current';
+            }
+
+            const lit = this.mapLit;
+            const linked = type === 'person' ? lit.people.has(String(id))
+                : type === 'role' ? lit.roles.has(String(id))
+                    : lit.all || lit.permissions.has(id);
+
+            return linked ? 'lit' : null;
+        },
+
+        hoverMap(type, id) {
+            this.mapHover = { type, id };
+        },
+
+        leaveMap() {
+            this.mapHover = null;
+        },
+
+        /** Redraw the lines when the map changes size. */
+        watchMap(element) {
+            this.mapObserver?.disconnect();
+            this.mapObserver = null;
+
+            if (globalThis.ResizeObserver) {
+                this.mapObserver = new globalThis.ResizeObserver(() => this.requestMapDraw());
+                this.mapObserver.observe(element);
+            }
+
+            this.requestMapDraw();
+        },
+
+        /** Draw the lines once, at the next frame, however often this is asked. */
+        requestMapDraw() {
+            const frame = globalThis.requestAnimationFrame;
+
+            if (!frame) {
+                this.drawMap();
+
+                return;
+            }
+
+            if (this.mapFrame === null) {
+                this.mapFrame = frame(() => {
+                    this.mapFrame = null;
+                    this.drawMap();
+                });
+            }
+        },
+
+        /** Draw a line for each link, between the items on the page. */
+        drawMap() {
+            const svg = this.$refs?.mapLines;
+            const box = svg?.parentElement;
+
+            if (!svg || !box) {
+                return;
+            }
+
+            const items = new Map([...box.querySelectorAll('[data-map-key]')].map((element) => [element.dataset.mapKey, element]));
+            const origin = box.getBoundingClientRect();
+            const kinds = ['role', 'grant', 'direct'];
+
+            // Only numbers and fixed names go into the markup.
+            svg.innerHTML = this.mapLit.edges
+                .filter(([from, to, kind]) => items.has(from) && items.has(to) && kinds.includes(kind))
+                .map(([from, to, kind]) => `<path class="ac-map-line" data-kind="${kind}" d="${linkPath(items.get(from).getBoundingClientRect(), items.get(to).getBoundingClientRect(), origin)}"></path>`)
+                .join('');
         },
 
         /* Sign out everywhere */
