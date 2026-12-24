@@ -36,9 +36,11 @@ use Zarbinco\AccessCenter\Notifiers\SilentNotifier;
 use Zarbinco\AccessCenter\Notifiers\ToastNotifier;
 use Zarbinco\AccessCenter\People\EloquentPeopleDirectory;
 use Zarbinco\AccessCenter\Roles\DatabaseRoleDetailsStore;
+use Zarbinco\AccessCenter\Roles\LabelColumnRoleDetailsStore;
 use Zarbinco\AccessCenter\Snapshot\SnapshotReader;
 use Zarbinco\AccessCenter\Support\Features;
 use Zarbinco\AccessCenter\Support\Icons;
+use Zarbinco\AccessCenter\Support\PermissionTables;
 
 /**
  * Entry point of the package, also reachable through the AccessCenter facade.
@@ -229,9 +231,28 @@ final class AccessCenter
     {
         $store = $this->roleDetails ?? $this->config->get('access-center.role_details.store');
 
-        return $store === null
+        $store = $store === null
             ? $this->container->make(DatabaseRoleDetailsStore::class)
             : $this->make($store, RoleDetailsStore::class, 'role_details.store');
+
+        $column = $this->labelColumn('roles');
+
+        return $column === null
+            ? $store
+            : new LabelColumnRoleDetailsStore($store, $this->container->make(PermissionTables::class)->role(), $column);
+    }
+
+    /**
+     * The column of the roles or permissions table that holds labels, from
+     * config('access-center.label_columns'), or null when there is none.
+     *
+     * @param  'roles'|'permissions'  $table
+     */
+    public function labelColumn(string $table): ?string
+    {
+        $column = $this->config->get('access-center.label_columns.'.$table);
+
+        return is_string($column) && $column !== '' ? $column : null;
     }
 
     /**

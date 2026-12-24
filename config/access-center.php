@@ -187,6 +187,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Label columns
+    |--------------------------------------------------------------------------
+    |
+    | When your roles or permissions tables already have a column for a
+    | display name, such as 'title' or 'display_name', name it here. Role
+    | labels are then read from that column and saved to it (keep it
+    | nullable), and a permission label found there wins over the label
+    | from the catalog. Null keeps labels in the package.
+    |
+    */
+
+    'label_columns' => [
+        'roles' => null,
+        'permissions' => null,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Permission catalog
     |--------------------------------------------------------------------------
     |

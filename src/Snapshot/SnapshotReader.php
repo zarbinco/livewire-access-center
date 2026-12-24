@@ -78,10 +78,17 @@ final class SnapshotReader
         usort($roles, static fn (array $a, array $b): int => [self::rank($a['kind']), mb_strtolower($a['label']), (string) $a['id']]
             <=> [self::rank($b['kind']), mb_strtolower($b['label']), (string) $b['id']]);
 
-        $permissions = array_map(static fn (Model $permission): array => [
-            'id' => self::key($permission),
-            ...$definitions[self::name($permission)]->toArray(),
-        ], $state['permissions']->all());
+        $labelColumn = $this->accessCenter->labelColumn('permissions');
+        $permissions = array_map(static function (Model $permission) use ($definitions, $labelColumn): array {
+            $definition = $definitions[self::name($permission)]->toArray();
+            $label = $labelColumn === null ? null : $permission->getAttribute($labelColumn);
+
+            if (is_string($label) && trim($label) !== '') {
+                $definition['label'] = $label;
+            }
+
+            return ['id' => self::key($permission), ...$definition];
+        }, $state['permissions']->all());
 
         $order = array_flip($catalog->defined());
         usort($permissions, static fn (array $a, array $b): int => [$order[$a['name']] ?? PHP_INT_MAX, $a['name']] <=> [$order[$b['name']] ?? PHP_INT_MAX, $b['name']]);

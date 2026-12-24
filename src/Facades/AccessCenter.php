@@ -24,6 +24,7 @@ use Zarbinco\AccessCenter\Support\Icons;
  * @method static PermissionCatalog permissionCatalog()
  * @method static PeopleDirectory peopleDirectory()
  * @method static RoleDetailsStore roleDetailsStore()
+ * @method static string|null labelColumn(string $table)
  * @method static string guard()
  * @method static string ability(string $action = 'manage')
  * @method static list<string> superRoles()

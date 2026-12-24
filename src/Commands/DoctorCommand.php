@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Route;
 use Throwable;
 use Zarbinco\AccessCenter\AccessCenter;
 use Zarbinco\AccessCenter\Roles\DatabaseRoleDetailsStore;
+use Zarbinco\AccessCenter\Roles\LabelColumnRoleDetailsStore;
 use Zarbinco\AccessCenter\Support\DefaultGates;
 use Zarbinco\AccessCenter\Support\PermissionTables;
 
@@ -103,6 +104,22 @@ final class DoctorCommand extends Command
         $this->tablesExist
             ? $this->add('ok', 'Permission tables', 'All tables of spatie/laravel-permission exist.')
             : $this->add('fail', 'Permission tables', 'Missing: '.implode(', ', $missing).'. Run php artisan vendor:publish --tag=permission-migrations, then php artisan migrate.');
+
+        if (! $this->tablesExist) {
+            return;
+        }
+
+        foreach (['roles' => $tables->role(), 'permissions' => $tables->permission()] as $key => $model) {
+            $column = $config->get('access-center.label_columns.'.$key);
+
+            if (! is_string($column) || $column === '') {
+                continue;
+            }
+
+            $schema->hasColumn($model->getTable(), $column)
+                ? $this->add('ok', 'Label column', "{$model->getTable()}.{$column}")
+                : $this->add('fail', 'Label column', "The {$model->getTable()} table has no column {$column}. Fix label_columns.{$key} in config/access-center.php.");
+        }
     }
 
     private function guardAndPeople(AccessCenter $accessCenter, Repository $config): void
@@ -134,6 +151,10 @@ final class DoctorCommand extends Command
             $this->add('fail', 'Role details', $exception->getMessage());
 
             return;
+        }
+
+        if ($store instanceof LabelColumnRoleDetailsStore) {
+            $store = $store->inner();
         }
 
         if (! $store instanceof DatabaseRoleDetailsStore) {

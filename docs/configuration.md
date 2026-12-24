@@ -86,6 +86,8 @@ pass, everyone else is refused. The install command publishes a provider where y
 | `icons` | `[]` | Extra icons by name: the path of an SVG file, or `'blade:<name>'` when your app uses blade-icons. |
 | `role_details.store` | `null` | Where role labels, descriptions, colours and icons are kept. `null` uses the package's own table; or give the class of your own `RoleDetailsStore`. |
 | `role_details.table` | `'access_center_roles'` | The package's own table. |
+| `label_columns.roles` | `null` | A column of the roles table that already holds a display name, such as `'title'`. Role labels are then read from it and saved to it (keep it nullable); the description, colour and icon stay in the role details store. |
+| `label_columns.permissions` | `null` | A column of the permissions table that holds a display name. A label found there wins over the label from the catalog. The page does not edit permission labels. |
 
 ## Permissions
 
