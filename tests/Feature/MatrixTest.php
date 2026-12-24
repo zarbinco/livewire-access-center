@@ -9,20 +9,6 @@ use Workbench\App\Models\User;
 use Zarbinco\AccessCenter\Facades\AccessCenter;
 use Zarbinco\AccessCenter\Livewire\Page;
 
-/**
- * The settings the page hands to its script, read back from the page.
- *
- * @return array<string, mixed>
- */
-function clientConfig(string $html): array
-{
-    preg_match('/<script type="application\/json" data-ac-config>(.*?)<\/script>/s', $html, $match);
-
-    expect($match)->not->toBeEmpty();
-
-    return json_decode($match[1], true, flags: JSON_THROW_ON_ERROR);
-}
-
 it('hands the snapshot and its settings to the page script', function (): void {
     $admin = samplePerson('admin@example.com');
     $html = Livewire::actingAs($admin)->test(Page::class)->html();

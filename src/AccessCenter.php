@@ -19,11 +19,13 @@ use Zarbinco\AccessCenter\Catalogs\DatabaseCatalog;
 use Zarbinco\AccessCenter\Catalogs\EnumCatalog;
 use Zarbinco\AccessCenter\Changes\ChangeService;
 use Zarbinco\AccessCenter\Changes\ChangeSet;
+use Zarbinco\AccessCenter\Contracts\FindingCheck;
 use Zarbinco\AccessCenter\Contracts\Notifier;
 use Zarbinco\AccessCenter\Contracts\PeopleDirectory;
 use Zarbinco\AccessCenter\Contracts\PermissionCatalog;
 use Zarbinco\AccessCenter\Contracts\RoleDetailsStore;
 use Zarbinco\AccessCenter\Data\ChangeResult;
+use Zarbinco\AccessCenter\Data\Finding;
 use Zarbinco\AccessCenter\Data\Snapshot;
 use Zarbinco\AccessCenter\Exceptions\FeatureDisabledException;
 use Zarbinco\AccessCenter\Exceptions\GuardrailException;
@@ -48,6 +50,9 @@ final class AccessCenter
     private PeopleDirectory|string|null $people = null;
 
     private RoleDetailsStore|string|null $roleDetails = null;
+
+    /** @var list<FindingCheck|string> */
+    private array $findingChecks = [];
 
     public function __construct(
         private readonly Container $container,
@@ -94,6 +99,51 @@ final class AccessCenter
         $this->roleDetails = $store;
 
         return $this;
+    }
+
+    /**
+     * Add checks of your own to the page's findings: FindingCheck instances
+     * or their class names.
+     *
+     * @param  list<FindingCheck|string>  $checks
+     */
+    public function findings(array $checks): self
+    {
+        $this->findingChecks = [...$this->findingChecks, ...$checks];
+
+        return $this;
+    }
+
+    /**
+     * Run the app's own finding checks, from findings.checks in the config
+     * and findings(), on a snapshot: the saved state when none is given.
+     * The built-in findings are worked out in the page, on the staged state.
+     *
+     * @return list<Finding>
+     */
+    public function checkFindings(?Snapshot $snapshot = null): array
+    {
+        if (! $this->features->enabled('findings')) {
+            return [];
+        }
+
+        $configured = $this->config->get('access-center.findings.checks', []);
+        $checks = [...(is_array($configured) ? array_values($configured) : []), ...$this->findingChecks];
+
+        if ($checks === []) {
+            return [];
+        }
+
+        $snapshot ??= $this->snapshot();
+        $findings = [];
+
+        foreach ($checks as $check) {
+            foreach ($this->make($check, FindingCheck::class, 'findings.checks')->findings($snapshot) as $finding) {
+                $findings[$finding->key] = $finding;
+            }
+        }
+
+        return array_values($findings);
     }
 
     /**

@@ -18,6 +18,7 @@ use Livewire\Component;
 use Throwable;
 use TypeError;
 use Zarbinco\AccessCenter\AccessCenter as AccessCenterService;
+use Zarbinco\AccessCenter\Data\Finding;
 use Zarbinco\AccessCenter\Data\Person;
 use Zarbinco\AccessCenter\Data\Snapshot;
 use Zarbinco\AccessCenter\Exceptions\FeatureDisabledException;
@@ -60,7 +61,7 @@ final class Page extends Component
      * so this returns what it needs instead of rendering again.
      *
      * @param  array<array-key, mixed>  $changes  A change set, as documented in ChangeSet.
-     * @return array{ok: bool, errors: list<string>, stale: bool, snapshot: array<string, mixed>|null, created: array<string, int|string>, redirect: string|null}
+     * @return array{ok: bool, errors: list<string>, stale: bool, snapshot: array<string, mixed>|null, created: array<string, int|string>, redirect: string|null, findings?: array{superPeopleMax: int, app: list<array<string, mixed>>}}
      */
     #[Renderless]
     public function apply(array $changes): array
@@ -96,7 +97,9 @@ final class Page extends Component
             return ['ok' => true, 'errors' => [], 'stale' => false, 'snapshot' => null, 'created' => $result->createdRoles, 'redirect' => $target];
         }
 
-        return ['ok' => true, 'errors' => [], 'stale' => false, 'snapshot' => $this->snapshotFor(), 'created' => $result->createdRoles, 'redirect' => null];
+        $snapshot = AccessCenter::snapshot();
+
+        return ['ok' => true, 'errors' => [], 'stale' => false, 'snapshot' => $this->snapshotFor($snapshot), 'created' => $result->createdRoles, 'redirect' => null, 'findings' => $this->findingsFor($snapshot)];
     }
 
     /**
@@ -169,6 +172,7 @@ final class Page extends Component
             'views' => $this->enabledViews(),
             'readOnly' => $readOnly,
             'stats' => $this->stats($snapshot),
+            'findings' => AccessCenter::features()->enabled('findings'),
             'rtl' => AccessCenter::isRtl(app()->getLocale()),
             'theme' => $this->theme(),
             'assets' => app(Assets::class),
@@ -244,6 +248,25 @@ final class Page extends Component
             'iconChoices' => $icons->roleChoices(),
             'colors' => is_array($colors) ? array_values(array_filter($colors, is_string(...))) : [],
             'reserved' => AccessCenter::protectedRoles(),
+            'findings' => $this->findingsFor($snapshot),
+        ];
+    }
+
+    /**
+     * The app's own findings and the limits of the built-in ones.
+     *
+     * @return array{superPeopleMax: int, app: list<array<string, mixed>>}
+     */
+    private function findingsFor(?Snapshot $snapshot = null): array
+    {
+        $max = config('access-center.findings.super_people_max', 3);
+
+        return [
+            'superPeopleMax' => is_numeric($max) ? max(0, (int) $max) : 3,
+            'app' => array_map(
+                static fn (Finding $finding): array => $finding->toArray(),
+                AccessCenter::checkFindings($snapshot),
+            ),
         ];
     }
 

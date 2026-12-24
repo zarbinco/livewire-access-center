@@ -1057,3 +1057,91 @@ test('draws a line for each link between the items on the page', () => {
     page.drawMap();
     assert.equal(svg.innerHTML, '');
 });
+
+function findingsPage(overrides = {}) {
+    const keys = ['findings', 'roles.permissions', 'people.assign'];
+    const features = Object.fromEntries(keys.map((key) => [key, true]));
+
+    return editor({
+        features,
+        can: { ...features },
+        copy: {
+            ...copy,
+            list_separator: ', ',
+            findings: {
+                unmet: ':role is missing permissions needed by :list.',
+                empty_role: 'Nobody has :role.',
+                role_gives_nothing: ':role gives nothing.',
+                many_super: { one: ':count super, max :max.', other: ':count supers, max :max.' },
+                direct: { one: ':person has :count direct.', other: ':person has :count direct.' },
+                unused_permission: 'Nobody gets :permission.',
+            },
+        },
+        ...overrides,
+    });
+}
+
+test('lists findings in words, with the app\'s own after the built-in ones', () => {
+    const page = findingsPage({
+        findings: { superPeopleMax: 3, app: [{ key: 'verify', message: 'Ali is not verified.', level: 'warning', role: null, person: 3, permission: null }] },
+    });
+
+    assert.deepEqual(page.findings.map((finding) => [finding.level, finding.text]), [
+        ['warning', 'Editor is missing permissions needed by Publish posts.'],
+        ['warning', 'Ali is not verified.'],
+        ['notice', 'Nobody has Archived.'],
+        ['notice', 'Nobody gets Edit posts.'],
+    ]);
+    assert.equal(page.findingsLevel, 'warning');
+    assert.deepEqual(page.findings[1].target, { type: 'person', id: 3 });
+});
+
+test('findings follow the staged changes and fix missing permissions in one step', () => {
+    const page = findingsPage();
+
+    assert.equal(page.findings[0].fix, true);
+    page.fixFinding(page.findings[0]);
+
+    assert.deepEqual(page.findRole(2).permissions, ['posts.view', 'posts.publish', 'posts.update']);
+    assert.equal(page.history.length, 1);
+    assert.equal(page.findings.some((finding) => finding.key === 'unmet:2'), false);
+
+    page.toggleRole(3, 3);
+    assert.equal(page.findings.some((finding) => finding.key === 'empty_role:3'), false);
+});
+
+test('no findings when the feature is off, and no fix without the ability', () => {
+    assert.deepEqual(findingsPage({ features: { findings: false } }).findings, []);
+    assert.equal(findingsPage({ readOnly: true }).findings[0].fix, false);
+});
+
+test('opens the findings panel and what a finding points at', () => {
+    const page = findingsPage();
+
+    page.select(2);
+    page.openFindings();
+    assert.equal(page.findingsOpen, true);
+    assert.equal(page.selected, null);
+
+    page.openFinding(page.findings.find((finding) => finding.key === 'unused:posts.update'));
+    assert.equal(page.findingsOpen, false);
+    assert.equal(page.selectedPermission.name, 'posts.update');
+
+    page.openFindings();
+    page.openFindings();
+    assert.equal(page.findingsOpen, false, 'the tile closes an open panel');
+
+    assert.equal(page.canOpenFinding({ target: { type: 'person', id: 99 } }), false);
+    assert.equal(page.canOpenFinding({ target: null }), false);
+});
+
+test('takes the app findings that come back after applying', async () => {
+    const page = findingsPage();
+    page.$refs = { reviewDialog: dialog() };
+    page.$wire = { apply: async () => ({ ok: true, errors: [], stale: false, snapshot: { ...snapshot, fingerprint: 'new' }, created: {}, redirect: null, findings: { superPeopleMax: 1, app: [] } }) };
+    page.toggle(2, 'posts.update');
+
+    await page.apply();
+
+    assert.equal(page.config.findings.superPeopleMax, 1);
+});

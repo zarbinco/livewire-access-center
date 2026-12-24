@@ -36,6 +36,17 @@
                 <dd class="ac-stat-value" x-text="number(stats.{{ $key }})">{{ \Zarbinco\AccessCenter\Facades\AccessCenter::formatNumber($value) }}</dd>
             </div>
         @endforeach
+        @if ($findings)
+            <div class="ac-stat ac-stat-findings" :data-level="findingsLevel">
+                <dt class="ac-stat-label">{{ __('access-center::messages.ui.findings.label') }}</dt>
+                <dd class="ac-stat-value">
+                    <button type="button" class="ac-stat-button" aria-controls="ac-findings-sheet" :aria-expanded="findingsOpen.toString()" x-on:click="openFindings()">
+                        <span x-text="number(findings.length)"></span>
+                        <span class="ac-stat-note" x-text="findingsLevel === 'clear' ? t('findings.clear') : t('findings.show')"></span>
+                    </button>
+                </dd>
+            </div>
+        @endif
     </dl>
 
     @if ($views === [])
@@ -79,6 +90,9 @@
         @include('access-center::livewire.partials.role-sheet')
         @include('access-center::livewire.partials.permission-sheet')
         @include('access-center::livewire.partials.person-sheet')
+        @if ($findings)
+            @include('access-center::livewire.partials.findings-sheet')
+        @endif
         @include('access-center::livewire.partials.toasts')
     </div>
 </div>

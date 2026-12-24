@@ -5,6 +5,7 @@
 
 import { buildChangeSet, countChanges, describeChanges, isNewPermission, isNewRole, rebase } from './lib/changes.js';
 import { autoColor, cellState, clone, findById, initial, membersOf, permissionGroups, sameId, unmetRequirements } from './lib/model.js';
+import { builtInFindings } from './lib/findings.js';
 import { linkPath, mapLinks } from './lib/map.js';
 import { createText } from './lib/text.js';
 
@@ -104,6 +105,8 @@ export function accessCenter() {
         selectedPersonId: null,
         peopleQuery: '',
         peopleRole: '',
+        /** Whether the findings panel is open. */
+        findingsOpen: false,
         /** The person, role or permission pointed at in the Map view. */
         mapHover: null,
         /** What the map lights up, worked out once for each change. */
@@ -687,6 +690,7 @@ export function accessCenter() {
             this.selected = null;
             this.selectedPersonId = null;
             this.selectedPermissionId = id;
+            this.findingsOpen = false;
             this.confirmingDelete = false;
             this.coalescing = null;
             this.focusSheet();
@@ -716,6 +720,7 @@ export function accessCenter() {
             this.selected = null;
             this.selectedPermissionId = null;
             this.selectedPersonId = id;
+            this.findingsOpen = false;
             this.confirmingDelete = false;
             this.cancelSignOut();
             this.focusSheet();
@@ -1045,6 +1050,138 @@ export function accessCenter() {
             }
         },
 
+        /* Findings */
+
+        /**
+         * The built-in findings on the staged state, then the app's own on
+         * the saved state, each with its text and what it points at.
+         */
+        get findings() {
+            if (this.config.features?.findings !== true) {
+                return [];
+            }
+
+            const builtIn = builtInFindings(this.draft, { superPeopleMax: this.config.findings?.superPeopleMax }).map((finding) => ({
+                key: finding.key,
+                level: finding.level,
+                text: this.findingText(finding),
+                target: finding.role ? { type: 'role', id: finding.role.id }
+                    : finding.person ? { type: 'person', id: finding.person.id }
+                        : finding.permission ? { type: 'permission', id: finding.permission.name } : null,
+                fix: finding.type === 'unmet' && this.canToggle(finding.role),
+            }));
+
+            const app = (this.config.findings?.app ?? []).map((finding) => ({
+                key: `app:${finding.key}`,
+                level: finding.level === 'warning' ? 'warning' : 'notice',
+                text: String(finding.message ?? ''),
+                target: finding.role !== null && finding.role !== undefined ? { type: 'role', id: finding.role }
+                    : finding.person !== null && finding.person !== undefined ? { type: 'person', id: finding.person }
+                        : finding.permission ? { type: 'permission', id: finding.permission } : null,
+                fix: false,
+            }));
+
+            return [...builtIn, ...app].sort((a, b) => (a.level === b.level ? 0 : a.level === 'warning' ? -1 : 1));
+        },
+
+        get findingsLevel() {
+            const findings = this.findings;
+
+            return findings.some((finding) => finding.level === 'warning') ? 'warning' : findings.length ? 'notice' : 'clear';
+        },
+
+        findingText(finding) {
+            const role = finding.role?.label ?? finding.role?.name ?? '';
+
+            switch (finding.type) {
+                case 'unmet':
+                    return this.t('findings.unmet', { role, list: this.names(finding.permissions.map((permission) => permission.label ?? permission.name)) });
+                case 'empty_role':
+                    return this.t('findings.empty_role', { role });
+                case 'role_gives_nothing':
+                    return this.t('findings.role_gives_nothing', { role });
+                case 'many_super':
+                    return this.tc('findings.many_super', finding.count, { max: this.number(finding.max) });
+                case 'direct':
+                    return this.tc('findings.direct', finding.permissions.length, { person: finding.person.name });
+                case 'unused_permission':
+                    return this.t('findings.unused_permission', { permission: finding.permission.label ?? finding.permission.name });
+                default:
+                    return '';
+            }
+        },
+
+        openFindings() {
+            if (this.findingsOpen) {
+                this.close();
+
+                return;
+            }
+
+            this.rememberFocus();
+            this.selected = null;
+            this.selectedPermissionId = null;
+            this.selectedPersonId = null;
+            this.confirmingDelete = false;
+            this.findingsOpen = true;
+            this.focusSheet();
+        },
+
+        /** Whether a finding points at something that is still here. */
+        canOpenFinding(finding) {
+            const target = finding?.target;
+
+            return Boolean(target) && Boolean(target.type === 'role' ? this.findRole(target.id)
+                : target.type === 'person' ? this.findPerson(target.id)
+                    : this.findPermission(target.id));
+        },
+
+        /** Open the role, person or permission a finding is about. */
+        openFinding(finding) {
+            if (!this.canOpenFinding(finding)) {
+                return;
+            }
+
+            const { type, id } = finding.target;
+
+            if (type === 'role') {
+                this.select(this.findRole(id).id);
+            } else if (type === 'person') {
+                this.selectPerson(this.findPerson(id).id);
+            } else {
+                this.selectPermission(this.findPermission(id).id);
+            }
+        },
+
+        /** Give a role every permission its permissions need, as one change. */
+        fixRequirements(roleId) {
+            const role = this.findRole(roleId);
+
+            if (!this.canToggle(role)) {
+                return;
+            }
+
+            const missing = new Set();
+
+            for (const name of role.permissions) {
+                for (const group of this.unmet(role, this.findPermission(name))) {
+                    missing.add(group[0]);
+                }
+            }
+
+            if (missing.size) {
+                this.mutate(() => {
+                    role.permissions = [...new Set([...role.permissions, ...missing])];
+                });
+            }
+        },
+
+        fixFinding(finding) {
+            if (finding?.fix && finding.target?.type === 'role') {
+                this.fixRequirements(finding.target.id);
+            }
+        },
+
         /* Map */
 
         /** The one the map is about: the one pointed at, or the open panel. */
@@ -1280,6 +1417,7 @@ export function accessCenter() {
             this.selectedPermissionId = null;
             this.selectedPersonId = null;
             this.selected = roleId;
+            this.findingsOpen = false;
             this.confirmingDelete = false;
             this.coalescing = null;
             this.focusSheet();
@@ -1304,6 +1442,7 @@ export function accessCenter() {
             this.selected = null;
             this.selectedPermissionId = null;
             this.selectedPersonId = null;
+            this.findingsOpen = false;
             this.confirmingDelete = false;
 
             const origin = this.returnFocus;
@@ -1329,7 +1468,7 @@ export function accessCenter() {
             if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z' && !typing && this.canUndo) {
                 event.preventDefault();
                 this.undo();
-            } else if (event.key === 'Escape' && (this.selected !== null || this.selectedPermissionId !== null || this.selectedPersonId !== null)) {
+            } else if (event.key === 'Escape' && (this.selected !== null || this.selectedPermissionId !== null || this.selectedPersonId !== null || this.findingsOpen)) {
                 event.preventDefault();
                 this.close();
             }
@@ -1498,6 +1637,10 @@ export function accessCenter() {
                 }
 
                 const created = result.created ?? {};
+
+                if (result.findings) {
+                    this.config = { ...this.config, findings: result.findings };
+                }
 
                 this.load(result.snapshot ?? this.draft);
 

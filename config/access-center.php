@@ -207,6 +207,25 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Findings
+    |--------------------------------------------------------------------------
+    |
+    | The page points out things worth a look: permissions given without the
+    | ones they need, roles nobody has, roles that give nothing, direct
+    | permissions, permissions nobody is given, and more than
+    | super_people_max people with a super role (0 turns that one off).
+    | Add checks of your own as classes that implement
+    | Zarbinco\AccessCenter\Contracts\FindingCheck.
+    |
+    */
+
+    'findings' => [
+        'super_people_max' => 3,
+        'checks' => [],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | People
     |--------------------------------------------------------------------------
     |
