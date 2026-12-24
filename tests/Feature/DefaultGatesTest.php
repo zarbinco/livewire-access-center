@@ -43,7 +43,7 @@ it('keeps gates that the app defined', function (): void {
     $gate->define('access-center.view', fn (): bool => true);
     $gate->define('access-center.manage', fn (): bool => false);
 
-    DefaultGates::define($gate, app(AccessCenter::class));
+    (new DefaultGates)->define($gate, app(AccessCenter::class));
 
     $newcomer = samplePerson('newcomer@example.com');
 
@@ -55,7 +55,7 @@ it('defines the gates named in the config', function (): void {
     config(['access-center.abilities' => ['view' => 'see-access', 'manage' => 'run-access']]);
     $gate = new AccessGate(app(), fn () => null);
 
-    DefaultGates::define($gate, app(AccessCenter::class));
+    (new DefaultGates)->define($gate, app(AccessCenter::class));
 
     expect($gate->has(['see-access', 'run-access']))->toBeTrue()
         ->and($gate->forUser(samplePerson('admin@example.com'))->allows('see-access'))->toBeTrue();
@@ -65,4 +65,15 @@ it('refuses users without spatie roles', function (): void {
     $user = new class extends Illuminate\Foundation\Auth\User {};
 
     expect(app(AccessCenter::class)->holdsSuperRole($user))->toBeFalse();
+});
+
+it('remembers which gates it defined', function (): void {
+    $gate = new AccessGate(app(), fn () => null);
+    $gate->define('access-center.view', fn (): bool => true);
+    $defaults = new DefaultGates;
+
+    $defaults->define($gate, app(AccessCenter::class));
+
+    expect($defaults->defined())->toBe(['access-center.manage'])
+        ->and(app(DefaultGates::class)->defined())->toBe(['access-center.manage', 'access-center.view']);
 });

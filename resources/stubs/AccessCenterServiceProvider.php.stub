@@ -1,0 +1,39 @@
+<?php
+
+namespace App\Providers;
+
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
+use Zarbinco\AccessCenter\Facades\AccessCenter;
+
+class AccessCenterServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        $this->gates();
+
+        // Labels, groups and descriptions of permissions from a string-backed
+        // enum, or from your own PermissionCatalog class:
+        // AccessCenter::catalog(\App\Enums\Permission::class);
+
+        // Avatars, phone numbers or profile links of people, from your own
+        // PeopleDirectory class:
+        // AccessCenter::people(\App\AccessCenter\StaffDirectory::class);
+    }
+
+    /**
+     * Who may open the Access Center, and who may change access there.
+     *
+     * Everyone who passes 'access-center.view' sees the page; only those who
+     * also pass 'access-center.manage' can change anything. To give one
+     * action its own gate, name it in config/access-center.php (abilities),
+     * for example 'people.assign' => 'access-center.people.assign'.
+     */
+    protected function gates(): void
+    {
+        Gate::define('access-center.view', fn (Authenticatable $user): bool => AccessCenter::holdsSuperRole($user));
+
+        Gate::define('access-center.manage', fn (Authenticatable $user): bool => AccessCenter::holdsSuperRole($user));
+    }
+}

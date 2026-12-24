@@ -27,17 +27,25 @@ A roles and permissions admin page for Laravel apps that use
 
 ```bash
 composer require zarbinco/livewire-access-center
-php artisan vendor:publish --tag=access-center-config
+php artisan access-center:install   # config, app/Providers/AccessCenterServiceProvider.php, migration
+php artisan access-center:doctor    # checks the setup and says what to fix
 ```
 
 The page is then at `/access` for anyone who passes the `access-center.view` gate.
-By default, only members of the `super-admin` role pass it. Define the gates yourself to change that:
+The gates live in the published `AccessCenterServiceProvider`; by default only people with
+a super role (`super-admin`) pass them. Change them to fit your app:
 
 ```php
-use Illuminate\Support\Facades\Gate;
-
 Gate::define('access-center.view', fn ($user) => $user->hasRole(['super-admin', 'support']));
 Gate::define('access-center.manage', fn ($user) => $user->hasRole('super-admin'));
+```
+
+When your permissions are defined in code (in config or in an enum catalog), create the ones
+the database lacks with:
+
+```bash
+php artisan access-center:sync --dry-run
+php artisan access-center:sync
 ```
 
 ## Configuration
@@ -54,6 +62,29 @@ use Zarbinco\AccessCenter\Facades\AccessCenter;
 AccessCenter::features()->disable('roles.delete');
 AccessCenter::features()->enabled('people.assign'); // true
 ```
+
+## Changing access in PHP
+
+Everything the page does is also available in PHP, for scripts and tests. Each change checks its
+feature and its gate for the person who makes it, the guardrails always apply, and nothing is saved
+unless everything succeeds.
+
+```php
+use Zarbinco\AccessCenter\Facades\AccessCenter;
+
+$snapshot = AccessCenter::snapshot();   // roles, permissions, people and a fingerprint
+
+$result = AccessCenter::changes()
+    ->basedOn($snapshot->fingerprint)   // optional: refuse if anything changed since
+    ->createRole('auditor', ['reports.view'], label: 'Auditors', color: '#0f766e', icon: 'chart-bar')
+    ->assignRole($user, 'auditor')
+    ->apply($admin);                    // or apply() as the signed-in user
+
+AccessCenter::signOutEverywhere($user, $admin);   // needs the database session driver
+```
+
+Listen to `Zarbinco\AccessCenter\Events\AccessChanged` to keep an audit log: it carries the actor
+and every change that was applied.
 
 ## Front-end assets
 

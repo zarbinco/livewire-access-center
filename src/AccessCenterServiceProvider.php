@@ -7,9 +7,13 @@ namespace Zarbinco\AccessCenter;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Database\Eloquent\Model;
 use Livewire\Livewire;
+use Spatie\LaravelPackageTools\Commands\InstallCommand;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 use Spatie\Permission\PermissionRegistrar;
+use Zarbinco\AccessCenter\Commands\DoctorCommand;
+use Zarbinco\AccessCenter\Commands\PermissionTablesCheck;
+use Zarbinco\AccessCenter\Commands\SyncCommand;
 use Zarbinco\AccessCenter\Support\Assets;
 use Zarbinco\AccessCenter\Support\DefaultGates;
 use Zarbinco\AccessCenter\Support\Features;
@@ -27,7 +31,26 @@ final class AccessCenterServiceProvider extends PackageServiceProvider
             ->hasAssets()
             ->hasMigration('create_access_center_roles_table')
             ->runsMigrations()
-            ->hasRoute('web');
+            ->hasRoute('web')
+            ->publishesServiceProvider('AccessCenterServiceProvider')
+            ->hasCommands(DoctorCommand::class, SyncCommand::class)
+            ->hasInstallCommand(static function (InstallCommand $command): void {
+                $command->setHidden(false);
+                $command->setDescription('Publish the Access Center config and service provider, and run its migration');
+                $command
+                    ->startWith(static function (InstallCommand $command): void {
+                        PermissionTablesCheck::offerToPublish($command);
+                    })
+                    ->publishConfigFile()
+                    ->copyAndRegisterServiceProviderInApp()
+                    ->askToRunMigrations()
+                    ->endWith(static function (InstallCommand $command): void {
+                        $command->newLine();
+                        $command->line('  Next: check the setup with <info>php artisan access-center:doctor</info>.');
+                        $command->line('  The gates in <info>app/Providers/AccessCenterServiceProvider.php</info> decide who may open the page and change access.');
+                        $command->newLine();
+                    });
+            });
     }
 
     public function packageRegistered(): void
@@ -36,6 +59,7 @@ final class AccessCenterServiceProvider extends PackageServiceProvider
         $this->app->singleton(AccessCenter::class);
         $this->app->singleton(Assets::class);
         $this->app->singleton(Icons::class);
+        $this->app->singleton(DefaultGates::class);
     }
 
     public function packageBooted(): void
@@ -64,7 +88,7 @@ final class AccessCenterServiceProvider extends PackageServiceProvider
         // Define the default gates after every provider has booted, so a
         // gate that the app defines anywhere in its own providers wins.
         $this->app->booted(function (): void {
-            DefaultGates::define($this->app->make(Gate::class), $this->app->make(AccessCenter::class));
+            $this->app->make(DefaultGates::class)->define($this->app->make(Gate::class), $this->app->make(AccessCenter::class));
         });
     }
 }

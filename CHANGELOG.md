@@ -19,3 +19,6 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Guardrails that always apply: someone keeps a super role, super roles keep their permissions, only super role holders give or take a super role, protected roles keep their names, and their names cannot be taken.
 - `AccessChanged` event with every applied change, for audit logs, and `ChangeResult::$actorLostAccess` for people who removed their own access.
 - `AccessCenter::signOutEverywhere()`: ends a person's database sessions and replaces their remember-me token, and fires `SessionsEnded`.
+- `php artisan access-center:install` publishes the config and an `AccessCenterServiceProvider` with the gates, offers to publish spatie's migration when its tables are missing, and runs the migrations.
+- `php artisan access-center:doctor` checks the spatie tables, teams mode, guard, people model, role details table, super and protected roles, gates, sessions, catalog, page route, layout and icons, and explains what to fix.
+- `php artisan access-center:sync` creates the permissions the catalog defines but the database lacks (`--dry-run` lists them first). It never deletes or renames anything.

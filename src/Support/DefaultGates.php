@@ -14,17 +14,32 @@ use Zarbinco\AccessCenter\AccessCenter;
  */
 final class DefaultGates
 {
-    public static function define(Gate $gate, AccessCenter $accessCenter): void
+    /** @var list<string> */
+    private array $defined = [];
+
+    public function define(Gate $gate, AccessCenter $accessCenter): void
     {
         $manage = $accessCenter->ability('manage');
         $view = $accessCenter->ability('view');
 
         if (! $gate->has($manage)) {
             $gate->define($manage, static fn (Authenticatable $user): bool => $accessCenter->holdsSuperRole($user));
+            $this->defined[] = $manage;
         }
 
         if (! $gate->has($view)) {
             $gate->define($view, static fn (Authenticatable $user): bool => $gate->forUser($user)->allows($manage));
+            $this->defined[] = $view;
         }
+    }
+
+    /**
+     * The gates the package defined because the app had not.
+     *
+     * @return list<string>
+     */
+    public function defined(): array
+    {
+        return $this->defined;
     }
 }

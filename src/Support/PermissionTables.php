@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Zarbinco\AccessCenter\Support;
 
 use Illuminate\Contracts\Config\Repository;
-use Illuminate\Database\ConnectionInterface;
+use Illuminate\Database\Connection;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
@@ -40,9 +40,46 @@ final class PermissionTables
     /**
      * The connection of the roles table, where changes are saved.
      */
-    public function connection(): ConnectionInterface
+    public function connection(): Connection
     {
-        return $this->database->connection($this->role()->getConnectionName());
+        $connection = $this->database->connection($this->role()->getConnectionName());
+
+        if (! $connection instanceof Connection) {
+            throw new LogicException('The roles table must use a Laravel database connection.');
+        }
+
+        return $connection;
+    }
+
+    /**
+     * Names of the roles in the managed guard.
+     *
+     * @return list<string>
+     */
+    public function roleNames(): array
+    {
+        return $this->names($this->role());
+    }
+
+    /**
+     * Names of the permissions in the managed guard.
+     *
+     * @return list<string>
+     */
+    public function permissionNames(): array
+    {
+        return $this->names($this->permission());
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function names(Model $model): array
+    {
+        return array_values(array_filter(
+            $model->newQuery()->toBase()->where('guard_name', $this->accessCenter->guard())->orderBy('name')->pluck('name')->all(),
+            is_string(...),
+        ));
     }
 
     /**
