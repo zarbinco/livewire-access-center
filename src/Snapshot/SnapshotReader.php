@@ -8,12 +8,11 @@ use Illuminate\Contracts\Config\Repository;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
-use LogicException;
-use Spatie\Permission\PermissionRegistrar;
 use Zarbinco\AccessCenter\AccessCenter;
 use Zarbinco\AccessCenter\Data\Person;
 use Zarbinco\AccessCenter\Data\RoleDetails;
 use Zarbinco\AccessCenter\Data\Snapshot;
+use Zarbinco\AccessCenter\Support\PermissionTables;
 
 /**
  * Reads the roles, permissions and people of the managed guard.
@@ -25,7 +24,7 @@ final class SnapshotReader
 
     public function __construct(
         private readonly AccessCenter $accessCenter,
-        private readonly PermissionRegistrar $registrar,
+        private readonly PermissionTables $tables,
         private readonly ConnectionResolverInterface $database,
         private readonly Repository $config,
     ) {}
@@ -126,46 +125,15 @@ final class SnapshotReader
     private function state(): array
     {
         $guard = $this->accessCenter->guard();
-        $role = $this->model($this->registrar->getRoleClass());
-        $permission = $this->model($this->registrar->getPermissionClass());
+        $role = $this->tables->role();
+        $permission = $this->tables->permission();
 
         return [
             'roles' => $role->newQuery()->whereIn('guard_name', [$guard])->with('permissions')->orderBy($role->getKeyName())->get(),
             'permissions' => $permission->newQuery()->whereIn('guard_name', [$guard])->orderBy($permission->getKeyName())->get(),
-            'memberships' => $this->pairs('model_has_roles', $this->registrar->pivotRole, $role),
-            'grants' => $this->pairs('model_has_permissions', $this->registrar->pivotPermission, $permission, byName: true),
+            'memberships' => $this->tables->memberships(),
+            'grants' => $this->tables->grants(),
         ];
-    }
-
-    /**
-     * Rows of a spatie pivot table for the people model and the managed guard,
-     * as [person id, role id] or [person id, permission name].
-     *
-     * @return list<array{0: string, 1: string}>
-     */
-    private function pairs(string $tableKey, string $pivotKey, Model $related, bool $byName = false): array
-    {
-        $table = $this->config->get('permission.table_names.'.$tableKey);
-        $modelKey = $this->config->get('permission.column_names.model_morph_key');
-        $modelKey = is_string($modelKey) && $modelKey !== '' ? $modelKey : 'model_id';
-        $people = $this->accessCenter->peopleDirectory()->model();
-
-        $rows = $this->database->connection($related->getConnectionName())
-            ->table(is_string($table) ? $table : $tableKey, 'pivot')
-            ->join($related->getTable().' as related', 'related.'.$related->getKeyName(), '=', 'pivot.'.$pivotKey)
-            ->where('related.guard_name', $this->accessCenter->guard())
-            ->where('pivot.model_type', (new $people)->getMorphClass())
-            ->orderBy('pivot.'.$modelKey)
-            ->orderBy('related.'.($byName ? 'name' : $related->getKeyName()))
-            ->get(['pivot.'.$modelKey.' as person', 'related.'.($byName ? 'name' : $related->getKeyName()).' as related']);
-
-        $pairs = [];
-        foreach ($rows as $row) {
-            /** @var object{person: int|string, related: int|string} $row */
-            $pairs[] = [(string) $row->person, (string) $row->related];
-        }
-
-        return $pairs;
     }
 
     /**
@@ -263,16 +231,5 @@ final class SnapshotReader
     private static function name(Model $model): string
     {
         return (string) $model->getAttribute('name');
-    }
-
-    private function model(string $class): Model
-    {
-        $model = app($class);
-
-        if (! $model instanceof Model) {
-            throw new LogicException("[{$class}] is not an Eloquent model.");
-        }
-
-        return $model;
     }
 }

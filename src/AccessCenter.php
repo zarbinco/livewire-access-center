@@ -10,13 +10,18 @@ use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Container\Container;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Number;
 use Zarbinco\AccessCenter\Catalogs\ConfigCatalog;
 use Zarbinco\AccessCenter\Catalogs\DatabaseCatalog;
 use Zarbinco\AccessCenter\Catalogs\EnumCatalog;
+use Zarbinco\AccessCenter\Changes\ChangeService;
+use Zarbinco\AccessCenter\Changes\ChangeSet;
 use Zarbinco\AccessCenter\Contracts\PeopleDirectory;
 use Zarbinco\AccessCenter\Contracts\PermissionCatalog;
 use Zarbinco\AccessCenter\Contracts\RoleDetailsStore;
+use Zarbinco\AccessCenter\Data\ChangeResult;
 use Zarbinco\AccessCenter\Data\Snapshot;
 use Zarbinco\AccessCenter\Exceptions\InvalidConfigurationException;
 use Zarbinco\AccessCenter\People\EloquentPeopleDirectory;
@@ -98,6 +103,42 @@ final class AccessCenter
         return $this->container->make(SnapshotReader::class)->read();
     }
 
+    /**
+     * Start a change set in PHP, for scripts and tests:
+     *
+     *     AccessCenter::changes()->createRole('auditor', ['reports.view'])->assignRole($user, 'auditor')->apply($admin);
+     */
+    public function changes(): ChangeSet
+    {
+        return $this->container->make(ChangeService::class)->changes();
+    }
+
+    /**
+     * Apply a change set, as the given person or as the signed-in user.
+     * Every change checks its feature and its gate, and the guardrails
+     * always apply. Nothing is saved unless everything succeeds.
+     *
+     * @param  array<array-key, mixed>|ChangeSet  $changes
+     */
+    public function apply(array|ChangeSet $changes, ?Authenticatable $actor = null): ChangeResult
+    {
+        return $this->container->make(ChangeService::class)->apply(
+            $changes instanceof ChangeSet ? $changes->toArray() : $changes,
+            $actor,
+        );
+    }
+
+    /**
+     * End every session of a person and replace their remember-me token.
+     * Needs the database session driver.
+     *
+     * @return int The number of sessions ended.
+     */
+    public function signOutEverywhere(Model|int|string $person, ?Authenticatable $actor = null): int
+    {
+        return $this->container->make(ChangeService::class)->signOutEverywhere($person, $actor);
+    }
+
     public function permissionCatalog(): PermissionCatalog
     {
         $catalog = $this->catalog ?? $this->config->get('access-center.catalog');
@@ -147,11 +188,23 @@ final class AccessCenter
      */
     public function ability(string $action = 'manage'): string
     {
-        /** @var array<string, string> $abilities */
         $abilities = (array) $this->config->get('access-center.abilities', []);
 
-        return $abilities[$action]
-            ?? ($action === 'view' ? 'access-center.view' : ($abilities['manage'] ?? 'access-center.manage'));
+        // The key may be written as 'roles.delete' => …, or nested when set
+        // with config(['access-center.abilities.roles.delete' => …]).
+        $ability = Arr::get($abilities, $action);
+
+        if (is_string($ability) && $ability !== '') {
+            return $ability;
+        }
+
+        if ($action === 'view') {
+            return 'access-center.view';
+        }
+
+        $manage = $abilities['manage'] ?? null;
+
+        return is_string($manage) && $manage !== '' ? $manage : 'access-center.manage';
     }
 
     /**
