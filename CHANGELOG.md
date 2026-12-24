@@ -9,3 +9,5 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Package skeleton: service provider, configuration file, feature switches and English and Persian language files.
+- The Access Center page at `/access` (configurable, or none), as a Livewire component that can also be placed in any page: `<livewire:access-center::page />`. It opens in the package's own layout, an app layout component or a classic `@yield` layout.
+- Default `access-center.view` and `access-center.manage` gates for members of the super roles, defined only when the app has not defined them. People who may view but not manage see a read-only page.

@@ -85,3 +85,7 @@ it('ships English and Persian text with the same keys', function (): void {
         ->and(__('access-center::messages.title'))->toBe('Access Center')
         ->and(__('access-center::messages.title', [], 'fa'))->toBe('مرکز دسترسی');
 });
+
+it('formats counts with or without the intl extension', function (): void {
+    expect(AccessCenter::formatNumber(1234))->toBe('1,234');
+});

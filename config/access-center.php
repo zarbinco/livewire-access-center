@@ -44,7 +44,8 @@ return [
     | Null renders the page in the package's own minimal layout, which needs
     | nothing from your front-end build. To show the page inside your admin
     | layout, give the name of a Blade layout that outputs {{ $slot }}, for
-    | example 'layouts.admin' or 'components.layouts.app'.
+    | example 'components.layouts.admin'. For a classic layout that uses
+    | @yield, give ['extends' => 'layouts.admin', 'section' => 'content'].
     |
     | Theme: 'auto' follows the operating system, 'light' and 'dark' force
     | one. When your app uses daisyUI, the page takes its theme colours.

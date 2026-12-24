@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Zarbinco\AccessCenter;
 
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Config\Repository;
+use Illuminate\Support\Number;
 use Zarbinco\AccessCenter\Support\Features;
 
 /**
@@ -72,6 +74,20 @@ final class AccessCenter
         return in_array($role, $this->superRoles(), true);
     }
 
+    /**
+     * Whether the user holds one of the super roles in the managed guard.
+     */
+    public function holdsSuperRole(Authenticatable $user): bool
+    {
+        $superRoles = $this->superRoles();
+
+        if ($superRoles === [] || ! method_exists($user, 'hasRole')) {
+            return false;
+        }
+
+        return (bool) $user->hasRole($superRoles, $this->guard());
+    }
+
     public function isProtectedRole(string $role): bool
     {
         return in_array($role, $this->protectedRoles(), true);
@@ -93,6 +109,23 @@ final class AccessCenter
         $language = strtolower(explode('_', str_replace('-', '_', $locale))[0]);
 
         return in_array($language, $this->stringList('access-center.rtl_locales'), true);
+    }
+
+    /**
+     * Format a count for the current locale. Uses intl when it is installed,
+     * so the package does not require the extension.
+     */
+    public function formatNumber(int $number): string
+    {
+        if (extension_loaded('intl')) {
+            $formatted = Number::format($number);
+
+            if (is_string($formatted)) {
+                return $formatted;
+            }
+        }
+
+        return number_format($number);
     }
 
     /**

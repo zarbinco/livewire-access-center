@@ -3,7 +3,6 @@ laravel: '@testbench'
 
 env:
   - APP_NAME="Access Center workbench"
-  - DB_CONNECTION=sqlite
   - SESSION_DRIVER=database
   - AUTH_MODEL=Workbench\App\Models\User
 
