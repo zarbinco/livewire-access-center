@@ -1,0 +1,17 @@
+{
+  "name": "@zarbinco/livewire-access-center-assets",
+  "private": true,
+  "description": "Builds the CSS and JS that ship with zarbinco/livewire-access-center.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test \"tests/js/*.test.js\""
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

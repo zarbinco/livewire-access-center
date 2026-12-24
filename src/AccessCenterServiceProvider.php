@@ -8,6 +8,7 @@ use Illuminate\Contracts\Auth\Access\Gate;
 use Livewire\Livewire;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
+use Zarbinco\AccessCenter\Support\Assets;
 use Zarbinco\AccessCenter\Support\DefaultGates;
 use Zarbinco\AccessCenter\Support\Features;
 
@@ -20,6 +21,7 @@ final class AccessCenterServiceProvider extends PackageServiceProvider
             ->hasConfigFile()
             ->hasTranslations()
             ->hasViews()
+            ->hasAssets()
             ->hasRoute('web');
     }
 
@@ -27,6 +29,7 @@ final class AccessCenterServiceProvider extends PackageServiceProvider
     {
         $this->app->singleton(Features::class);
         $this->app->singleton(AccessCenter::class);
+        $this->app->singleton(Assets::class);
     }
 
     public function packageBooted(): void

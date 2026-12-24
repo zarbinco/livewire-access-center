@@ -156,11 +156,13 @@ it('registers the page at the configured path and gate', function (): void {
     $this->actingAs(samplePerson('admin@example.com'))->get('/admin/access')->assertForbidden();
 });
 
-it('registers no route when the path is null', function (): void {
+it('registers no page route when the path is null', function (): void {
     config(['access-center.path' => null]);
-    $routes = count(app('router')->getRoutes()->getRoutes());
+    $before = collect(app('router')->getRoutes()->getRoutes())->map->uri()->all();
 
     registerPackageRoutes();
 
-    expect(app('router')->getRoutes()->getRoutes())->toHaveCount($routes);
+    $added = collect(app('router')->getRoutes()->getRoutes())->map->uri()->diff($before)->values()->all();
+
+    expect($added)->toBe(['access-center/assets/{file}']);
 });

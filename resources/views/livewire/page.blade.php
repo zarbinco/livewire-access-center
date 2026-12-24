@@ -3,7 +3,13 @@
     id="access-center"
     data-ac-theme="{{ $theme }}"
     dir="{{ $rtl ? 'rtl' : 'ltr' }}"
+    x-data="accessCenter"
 >
+    @assets
+        <link rel="stylesheet" href="{{ $assets->url('access-center.css') }}">
+        <script src="{{ $assets->url('access-center.js') }}"></script>
+    @endassets
+
     <header class="ac-header">
         <div class="ac-heading">
             <h1 class="ac-title">{{ __('access-center::messages.title') }}</h1>
@@ -31,7 +37,7 @@
     @if ($views === [])
         <p class="ac-empty">{{ __('access-center::messages.no_views') }}</p>
     @else
-        <div class="ac-tabs" role="tablist" aria-label="{{ __('access-center::messages.views.label') }}">
+        <div class="ac-tabs" role="tablist" aria-label="{{ __('access-center::messages.views.label') }}" x-on:keydown="onTabKey($event)">
             @foreach ($views as $key)
                 <button
                     type="button"

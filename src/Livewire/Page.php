@@ -13,6 +13,7 @@ use Livewire\Component;
 use LogicException;
 use Spatie\Permission\PermissionRegistrar;
 use Zarbinco\AccessCenter\Facades\AccessCenter;
+use Zarbinco\AccessCenter\Support\Assets;
 
 /**
  * The Access Center page: <livewire:access-center::page />.
@@ -51,6 +52,7 @@ final class Page extends Component
             'stats' => $this->stats(),
             'rtl' => AccessCenter::isRtl(app()->getLocale()),
             'theme' => $this->theme(),
+            'assets' => app(Assets::class),
         ]);
 
         $layout = config('access-center.layout');

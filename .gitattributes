@@ -5,6 +5,8 @@
 *.ico binary
 *.woff2 binary
 
+/resources/dist/** linguist-generated=true
+
 /.github            export-ignore
 /tests              export-ignore
 /workbench          export-ignore

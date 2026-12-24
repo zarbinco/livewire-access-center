@@ -55,10 +55,35 @@ AccessCenter::features()->disable('roles.delete');
 AccessCenter::features()->enabled('people.assign'); // true
 ```
 
+## Front-end assets
+
+The page brings its own CSS and JS. They are served by the package, so there is nothing to build or publish.
+To serve them as static files instead, for example from a CDN:
+
+```bash
+php artisan vendor:publish --tag=access-center-assets
+```
+
+and set `assets_url` in `config/access-center.php` to the URL of the published folder.
+
 ## Translations
 
 ```bash
 php artisan vendor:publish --tag=access-center-translations
+```
+
+## Development
+
+```bash
+composer install
+composer test      # Pest
+composer analyse   # Larastan, level 8
+composer lint      # Pint
+composer serve     # demo app at http://localhost:8000
+
+npm install
+npm run build      # rebuilds resources/dist from resources/js and resources/css
+npm test           # JS tests
 ```
 
 ## License
