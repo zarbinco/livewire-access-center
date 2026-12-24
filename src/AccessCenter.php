@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Zarbinco\AccessCenter;
 
 use BackedEnum;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Container\Container;
@@ -15,9 +17,11 @@ use Zarbinco\AccessCenter\Catalogs\EnumCatalog;
 use Zarbinco\AccessCenter\Contracts\PeopleDirectory;
 use Zarbinco\AccessCenter\Contracts\PermissionCatalog;
 use Zarbinco\AccessCenter\Contracts\RoleDetailsStore;
+use Zarbinco\AccessCenter\Data\Snapshot;
 use Zarbinco\AccessCenter\Exceptions\InvalidConfigurationException;
 use Zarbinco\AccessCenter\People\EloquentPeopleDirectory;
 use Zarbinco\AccessCenter\Roles\DatabaseRoleDetailsStore;
+use Zarbinco\AccessCenter\Snapshot\SnapshotReader;
 use Zarbinco\AccessCenter\Support\Features;
 use Zarbinco\AccessCenter\Support\Icons;
 
@@ -77,6 +81,21 @@ final class AccessCenter
         $this->roleDetails = $store;
 
         return $this;
+    }
+
+    /**
+     * Read the roles, permissions and people of the managed guard. With a
+     * viewer, the view ability is checked first.
+     *
+     * @throws AuthorizationException
+     */
+    public function snapshot(?Authenticatable $viewer = null): Snapshot
+    {
+        if ($viewer !== null) {
+            $this->container->make(Gate::class)->forUser($viewer)->authorize($this->ability('view'));
+        }
+
+        return $this->container->make(SnapshotReader::class)->read();
     }
 
     public function permissionCatalog(): PermissionCatalog

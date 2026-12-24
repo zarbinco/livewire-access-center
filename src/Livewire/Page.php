@@ -5,13 +5,9 @@ declare(strict_types=1);
 namespace Zarbinco\AccessCenter\Livewire;
 
 use Illuminate\Contracts\View\View;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Url;
 use Livewire\Component;
-use LogicException;
-use Spatie\Permission\PermissionRegistrar;
 use Zarbinco\AccessCenter\Facades\AccessCenter;
 use Zarbinco\AccessCenter\Support\Assets;
 
@@ -91,36 +87,13 @@ final class Page extends Component
      */
     private function stats(): array
     {
-        $registrar = app(PermissionRegistrar::class);
-        $guard = AccessCenter::guard();
-        $role = $this->model($registrar->getRoleClass());
-        $permission = $this->model($registrar->getPermissionClass());
-
-        $roles = $role->newQuery()->toBase()->where('guard_name', $guard);
-        $assignments = config('permission.table_names.model_has_roles');
-        $modelKey = config('permission.column_names.model_morph_key');
-
-        $people = DB::table(is_string($assignments) ? $assignments : 'model_has_roles')
-            ->select('model_type', is_string($modelKey) ? $modelKey : 'model_id')
-            ->whereIn($registrar->pivotRole, (clone $roles)->select($role->getKeyName()))
-            ->distinct();
+        $snapshot = AccessCenter::snapshot();
 
         return [
-            'roles' => $roles->count(),
-            'permissions' => $permission->newQuery()->toBase()->where('guard_name', $guard)->count(),
-            'people' => DB::query()->fromSub($people, 'people')->count(),
+            'roles' => count($snapshot->roles),
+            'permissions' => count($snapshot->permissions),
+            'people' => count($snapshot->people),
         ];
-    }
-
-    private function model(string $class): Model
-    {
-        $model = app($class);
-
-        if (! $model instanceof Model) {
-            throw new LogicException("[{$class}] is not an Eloquent model.");
-        }
-
-        return $model;
     }
 
     private function theme(): string

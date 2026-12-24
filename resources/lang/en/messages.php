@@ -18,7 +18,7 @@ return [
         'label' => 'Summary',
         'roles' => 'Roles',
         'permissions' => 'Permissions',
-        'people' => 'People with a role',
+        'people' => 'People with access',
     ],
 
     'read_only_badge' => 'Read only',

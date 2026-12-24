@@ -17,6 +17,7 @@ use Zarbinco\AccessCenter\Support\Icons;
  * @method static \Zarbinco\AccessCenter\AccessCenter catalog(PermissionCatalog|string $catalog)
  * @method static \Zarbinco\AccessCenter\AccessCenter people(PeopleDirectory|string $directory)
  * @method static \Zarbinco\AccessCenter\AccessCenter roleDetails(RoleDetailsStore|string $store)
+ * @method static \Zarbinco\AccessCenter\Data\Snapshot snapshot(\Illuminate\Contracts\Auth\Authenticatable|null $viewer = null)
  * @method static PermissionCatalog permissionCatalog()
  * @method static PeopleDirectory peopleDirectory()
  * @method static RoleDetailsStore roleDetailsStore()
