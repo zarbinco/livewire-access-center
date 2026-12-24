@@ -35,3 +35,4 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Ctrl K (Cmd K on a Mac) search, also from a Search button: finds roles and permissions by label or name, people by name or contact, and actions the viewer may take (switch view, findings, new role, new permission, add someone, review, undo). Arrow keys move, Enter opens.
 - The address can open a person or a role (`?person=5`, `?role=2`), so other pages of the app can link to them.
 - Names and labels in right-to-left texts are isolated, so left-to-right names keep their place.
+- Documentation: a README that takes a new app from install to a working page, a guide to every configuration key (`docs/configuration.md`), a guide to plugging in your own catalog, people directory, role details store, notifier, findings, icons and gates, with the PHP API and events (`docs/extending.md`), a security policy and a contributing guide.

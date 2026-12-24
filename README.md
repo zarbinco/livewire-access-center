@@ -3,16 +3,26 @@
 A roles and permissions admin page for Laravel apps that use
 [spatie/laravel-permission](https://github.com/spatie/laravel-permission), built with Livewire.
 
-> **Status:** under development, not released yet. The API and configuration may still change.
+> **Status:** not released yet. The API and configuration may still change before 1.0.
+
+![The Matrix view: roles across, permissions down](docs/images/matrix.png)
 
 ## What it does
 
-- One page with three views: a map of people, roles and permissions, a roles × permissions matrix, and a people list.
-- Create, rename and delete roles, change their permissions, and give each role a colour and an icon.
-- Give and remove roles, with every change staged and reviewed before it is applied in one database transaction.
-- Every feature can be turned off in config, and every action checks its own Laravel gate.
-- English by default, every text in language files, right-to-left languages supported (a Persian translation ships with the package).
-- No front-end build in your app: the page brings its own CSS and uses the Alpine.js that ships with Livewire.
+- **One page, three views.** A **Map** of people, roles and permissions with lines between what is linked, a **Matrix** of roles × permissions, and a **People** list. Panels open for a role, a permission and a person.
+- **Roles.** Create, rename and delete roles, change their permissions, and give each one a label, description, colour and icon.
+- **People.** Give and take roles, add someone who has no access yet, grant direct permissions (optional), and sign a person out everywhere.
+- **Permissions.** Optionally create, rename and delete permissions in the page (off by default, for apps that define them in code).
+- **Review before apply.** Every change is staged, listed in plain words with sensitive permissions called out, and saved in one database transaction that refuses stale data. Undo, discard, and a warning before leaving with unsaved changes.
+- **Findings.** Points out roles missing permissions their permissions need (with a one-click fix), roles nobody has, permissions nobody is given, too many super admins, and checks of your own.
+- **Ctrl K search** for roles, permissions, people and actions; full keyboard use; light and dark themes.
+- **Safe by default.** Every feature can be turned off, every action checks its own Laravel gate on the server, and guardrails always apply: someone keeps a super role, super roles keep every permission, and protected roles keep their names.
+- **Any language.** English by default, every text in language files, right-to-left layout supported (a Persian translation ships with the package).
+- **Nothing to build.** The page brings its own CSS and uses the Alpine.js that ships with Livewire. It takes your daisyUI theme colours when you use daisyUI, and it works without Tailwind.
+
+| Map | People | Findings |
+| --- | --- | --- |
+| ![Map view](docs/images/map.png) | ![A person's panel](docs/images/person.png) | ![Findings panel](docs/images/findings.png) |
 
 ## Requirements
 
@@ -20,52 +30,60 @@ A roles and permissions admin page for Laravel apps that use
 | --- | --- |
 | PHP | 8.4 or later |
 | Laravel | 13 or later |
-| Livewire | 4 or later |
-| spatie/laravel-permission | 7 or 8 |
+| Livewire | 4.3 or later |
+| spatie/laravel-permission | 7 or 8, with its tables migrated |
 
 ## Installation
 
 ```bash
 composer require zarbinco/livewire-access-center
-php artisan access-center:install   # config, app/Providers/AccessCenterServiceProvider.php, migration
-php artisan access-center:doctor    # checks the setup and says what to fix
+php artisan access-center:install
+php artisan access-center:doctor
 ```
 
-The page is then at `/access` for anyone who passes the `access-center.view` gate.
-The gates live in the published `AccessCenterServiceProvider`; by default only people with
-a super role (`super-admin`) pass them. Change them to fit your app:
+`access-center:install` publishes `config/access-center.php` and `app/Providers/AccessCenterServiceProvider.php`
+(registered in `bootstrap/providers.php`), offers to publish spatie's migration when its tables are missing,
+and runs the migrations. `access-center:doctor` checks the setup and says what to fix.
+
+Then open `/access`. Who may open it is decided by two gates in the published provider. By default,
+only members of a super role pass them:
 
 ```php
-Gate::define('access-center.view', fn ($user) => $user->hasRole(['super-admin', 'support']));
-Gate::define('access-center.manage', fn ($user) => $user->hasRole('super-admin'));
+// app/Providers/AccessCenterServiceProvider.php
+Gate::define('access-center.view', fn (User $user): bool => $user->hasRole(['super-admin', 'support']));
+Gate::define('access-center.manage', fn (User $user): bool => $user->hasRole('super-admin'));
 ```
 
-When your permissions are defined in code (in config or in an enum catalog), create the ones
-the database lacks with:
+People who pass `view` but not `manage` see a read-only page.
 
-```bash
-php artisan access-center:sync --dry-run
-php artisan access-center:sync
+### First steps
+
+1. Name your super roles in `config/access-center.php` (`roles.super`, default `['super-admin']`). They always hold every permission; give them that in your app too, for example with `Gate::before`.
+2. If your code checks role names, list those roles in `roles.protected` so nobody renames or deletes them.
+3. If your permissions are defined in code, describe them in the config or an enum (see [the permission catalog](docs/extending.md#permission-catalog)) and create the missing ones with `php artisan access-center:sync`.
+4. Turn off what your app does not want, under `features`. Permission editing and direct permissions are off by default.
+
+## Placing the page in your admin
+
+The page opens in its own minimal layout. To show it inside your admin layout, set `layout` to a Blade
+layout component that outputs `{{ $slot }}`, or to `['extends' => 'layouts.admin', 'section' => 'content']`
+for a classic `@yield` layout. You can also put the component in any page and set `path` to `null`:
+
+```blade
+<livewire:access-center::page />
 ```
 
-## Configuration
+Other pages can link straight to a view, a person or a role:
+`/access?view=people&person=12`, `/access?role=3`.
 
-See [`config/access-center.php`](config/access-center.php). Settings work in three layers:
+## Documentation
 
-1. **Features** decide what exists in your app at all. A feature that is turned off is hidden in the page and refused on the server.
-2. **Abilities** are Laravel gates that decide who may use each enabled feature.
-3. **Guardrails** always apply: at least one person keeps a super role, super roles keep every permission, and protected roles cannot be renamed or deleted.
-
-```php
-use Zarbinco\AccessCenter\Facades\AccessCenter;
-
-AccessCenter::features()->disable('roles.delete');
-AccessCenter::features()->enabled('people.assign'); // true
-```
+- [Configuration](docs/configuration.md): every setting, with its default.
+- [Extending](docs/extending.md): your own permission catalog, people directory, role details store, notifier, findings and icons; gates for single actions; the PHP API and events.
 
 ## Changing access in PHP
 
-Everything the page does is also available in PHP, for scripts and tests. Each change checks its
+Everything the page does is also available in PHP, for scripts, seeders and tests. Each change checks its
 feature and its gate for the person who makes it, the guardrails always apply, and nothing is saved
 unless everything succeeds.
 
@@ -83,25 +101,25 @@ $result = AccessCenter::changes()
 AccessCenter::signOutEverywhere($user, $admin);   // needs the database session driver
 ```
 
-Listen to `Zarbinco\AccessCenter\Events\AccessChanged` to keep an audit log: it carries the actor
-and every change that was applied.
+Listen to `Zarbinco\AccessCenter\Events\AccessChanged` to keep an audit log: it carries the actor and
+every change that was applied. See [Extending](docs/extending.md#php-api-and-events) for the full list.
 
 ## Front-end assets
 
-The page brings its own CSS and JS. They are served by the package, so there is nothing to build or publish.
-To serve them as static files instead, for example from a CDN:
+The page's CSS and JS are served by the package, so there is nothing to build or publish.
+To serve them as static files instead, for example from a CDN, publish them and set `assets_url`:
 
 ```bash
 php artisan vendor:publish --tag=access-center-assets
 ```
-
-and set `assets_url` in `config/access-center.php` to the URL of the published folder.
 
 ## Translations
 
 ```bash
 php artisan vendor:publish --tag=access-center-translations
 ```
+
+Then edit or add files under `lang/vendor/access-center`. Locales listed in `rtl_locales` are shown right to left.
 
 ## Development
 
@@ -117,6 +135,12 @@ npm run build      # rebuilds resources/dist from resources/js and resources/css
 npm test           # JS tests
 ```
 
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues as described in [SECURITY.md](SECURITY.md).
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
 ## License
 
-The MIT License (MIT). See [LICENSE.md](LICENSE.md).
+The MIT License (MIT). See [LICENSE.md](LICENSE.md). Role icons are [Heroicons](https://heroicons.com) (MIT).
