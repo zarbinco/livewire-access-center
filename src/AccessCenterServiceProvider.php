@@ -93,7 +93,7 @@ final class AccessCenterServiceProvider extends PackageServiceProvider
         // Define the default gates after every provider has booted, so a
         // gate that the app defines anywhere in its own providers wins.
         $this->app->booted(function (): void {
-            $this->app->make(DefaultGates::class)->define($this->app->make(Gate::class), $this->app->make(AccessCenter::class));
+            $this->app->make(DefaultGates::class)->define($this->app->make(Gate::class), $this->app->make(AccessCenter::class), $this->app->make('config'));
         });
     }
 }

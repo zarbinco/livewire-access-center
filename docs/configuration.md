@@ -72,6 +72,20 @@ AccessCenter::features()->enabled('roles.delete'); // false
 its own gate by adding its feature key, for example `'people.assign' => 'access-center.assign'`.
 See [Extending](extending.md#gates-for-single-actions) for the arguments each gate receives.
 
+Instead of a gate name, give a list of permission or gate names, of which one is enough. The package then
+defines a gate named `access-center.any.<action>` for it, which members of a super role also pass, so you
+don't have to write gates of your own:
+
+```php
+'abilities' => [
+    'view' => ['users.view', 'roles.manage'],
+    'manage' => ['roles.manage'],
+    'people.assign' => ['users.update', 'roles.manage'],
+],
+```
+
+A single string is always a gate name. To use one permission, give it as a list: `['roles.manage']`.
+
 When your app has not defined the `view` and `manage` gates, the package defines them: members of a super role
 pass, everyone else is refused. The install command publishes a provider where you define your own.
 

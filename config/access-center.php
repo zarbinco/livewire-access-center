@@ -133,6 +133,10 @@ return [
     |
     |     'roles.delete' => 'access-center.roles.delete',
     |
+    | Instead of a gate name, give a list of permission or gate names, of
+    | which one is enough, such as ['users.view', 'roles.manage']. The
+    | package defines the gate for it, and members of a super role pass.
+    |
     | When your app has not defined these gates, the package defines them:
     | members of a super role pass, everyone else is refused. Someone who
     | passes 'view' but not 'manage' sees a read-only page.

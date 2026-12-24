@@ -201,8 +201,14 @@ final class DoctorCommand extends Command
 
     private function gates(AccessCenter $accessCenter, PermissionTables $tables, Repository $config, Gate $gate, DefaultGates $defaultGates): void
     {
+        $permissions = $this->tablesExist ? $tables->permissionNames() : [];
+
         foreach (['view', 'manage'] as $action) {
             $ability = $accessCenter->ability($action);
+
+            if ($this->anyOf($accessCenter, $gate, $ability, $action, $permissions)) {
+                continue;
+            }
 
             in_array($ability, $defaultGates->defined(), true)
                 ? $this->add('info', 'Gate '.$ability, 'Defined by the package: people with a super role pass.')
@@ -210,7 +216,6 @@ final class DoctorCommand extends Command
         }
 
         $abilities = $config->get('access-center.abilities');
-        $permissions = $this->tablesExist ? $tables->permissionNames() : [];
 
         foreach (array_keys(is_array($abilities) ? $abilities : []) as $action) {
             $action = (string) $action;
@@ -221,12 +226,39 @@ final class DoctorCommand extends Command
 
             $ability = $accessCenter->ability($action);
 
+            if ($this->anyOf($accessCenter, $gate, $ability, $action, $permissions)) {
+                continue;
+            }
+
             match (true) {
                 $gate->has($ability) => $this->add('ok', 'Gate '.$ability, 'Used for '.$action.'.'),
                 in_array($ability, $permissions, true) => $this->add('ok', 'Gate '.$ability, 'Used for '.$action.'; people pass with the permission of that name.'),
                 default => $this->add('warn', 'Gate '.$ability, "Used for {$action}, but no gate or permission has this name, so nobody can do it."),
             };
         }
+    }
+
+    /**
+     * Report an ability that the config gives as a list. Returns false for
+     * any other ability.
+     *
+     * @param  list<string>  $permissions
+     */
+    private function anyOf(AccessCenter $accessCenter, Gate $gate, string $ability, string $action, array $permissions): bool
+    {
+        if (! str_starts_with($ability, 'access-center.any.')) {
+            return false;
+        }
+
+        $list = $accessCenter->abilityList(substr($ability, strlen('access-center.any.'))) ?? [];
+        $unknown = array_values(array_filter($list, static fn (string $name): bool => ! $gate->has($name) && ! in_array($name, $permissions, true)));
+        $detail = 'Used for '.$action.': any of '.implode(', ', $list).', or a super role.';
+
+        $unknown === [] || ! $this->tablesExist
+            ? $this->add('ok', 'Gate '.$ability, $detail)
+            : $this->add('warn', 'Gate '.$ability, 'No gate or permission is named '.implode(', ', $unknown).'. '.$detail);
+
+        return true;
     }
 
     private function sessions(AccessCenter $accessCenter, Repository $config): void

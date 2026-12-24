@@ -631,7 +631,11 @@ final class ChangeRun
     private function allow(string $action, array $arguments = []): void
     {
         $this->accessCenter->features()->ensureEnabled($action);
-        $this->gate->forUser($this->actor)->authorize($this->accessCenter->ability($action), $arguments);
+
+        // Name the ability first: for a list it defines a gate, which a
+        // gate made for one user before that would not know.
+        $ability = $this->accessCenter->ability($action);
+        $this->gate->forUser($this->actor)->authorize($ability, $arguments);
     }
 
     /**

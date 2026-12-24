@@ -157,7 +157,8 @@ final class AccessCenter
     public function snapshot(?Authenticatable $viewer = null): Snapshot
     {
         if ($viewer !== null) {
-            $this->container->make(Gate::class)->forUser($viewer)->authorize($this->ability('view'));
+            $ability = $this->ability('view');
+            $this->container->make(Gate::class)->forUser($viewer)->authorize($ability);
         }
 
         return $this->container->make(SnapshotReader::class)->read();
@@ -309,6 +310,11 @@ final class AccessCenter
      *
      * 'view' opens the page. Any other action uses its own gate when the
      * config names one, and the 'manage' gate otherwise.
+     *
+     * The config gives a gate name, or a list of gate or permission names
+     * of which one is enough. For a list, the package defines a gate named
+     * "access-center.any.<action>" that members of a super role pass, and
+     * returns its name.
      */
     public function ability(string $action = 'manage'): string
     {
@@ -322,13 +328,75 @@ final class AccessCenter
             return $ability;
         }
 
+        if (self::isAbilityList($ability)) {
+            return $this->anyOfGate($action);
+        }
+
         if ($action === 'view') {
             return 'access-center.view';
         }
 
         $manage = $abilities['manage'] ?? null;
 
-        return is_string($manage) && $manage !== '' ? $manage : 'access-center.manage';
+        return match (true) {
+            is_string($manage) && $manage !== '' => $manage,
+            self::isAbilityList($manage) => $this->anyOfGate('manage'),
+            default => 'access-center.manage',
+        };
+    }
+
+    /**
+     * The gate or permission names of which one is enough for an action,
+     * when the config gives a list for it; otherwise null.
+     *
+     * @return list<string>|null
+     */
+    public function abilityList(string $action): ?array
+    {
+        $ability = Arr::get((array) $this->config->get('access-center.abilities', []), $action);
+
+        return self::isAbilityList($ability) ? $ability : null;
+    }
+
+    /**
+     * @phpstan-assert-if-true list<non-empty-string> $value
+     */
+    private static function isAbilityList(mixed $value): bool
+    {
+        if (! is_array($value) || $value === [] || ! array_is_list($value)) {
+            return false;
+        }
+
+        foreach ($value as $name) {
+            if (! is_string($name) || $name === '') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Define, once, the gate used for an action whose config is a list, and
+     * return its name. It reads the list when it is checked, so a changed
+     * config takes effect, and refuses everyone while there is no list.
+     *
+     * @internal The package defines these gates when the app boots.
+     */
+    public function anyOfGate(string $action, ?Gate $gate = null): string
+    {
+        $name = 'access-center.any.'.$action;
+        $gate ??= $this->container->make(Gate::class);
+
+        if (! $gate->has($name)) {
+            $gate->define($name, function (Authenticatable $user, mixed ...$arguments) use ($action, $gate): bool {
+                $abilities = $this->abilityList($action) ?? [];
+
+                return $abilities !== [] && ($this->holdsSuperRole($user) || $gate->forUser($user)->any($abilities, $arguments));
+            });
+        }
+
+        return $name;
     }
 
     /**

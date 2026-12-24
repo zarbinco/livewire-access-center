@@ -95,11 +95,12 @@ final class ChangeService
             $this->registrar->forgetCachedPermissions();
         }
 
+        $view = $this->accessCenter->ability('view');
         $result = new ChangeResult(
             changes: $run->changes(),
             createdRoles: $run->createdRoles(),
             fingerprint: $this->reader->fingerprint(),
-            actorLostAccess: ! $this->gate->forUser($this->fresh($actor) ?? $actor)->allows($this->accessCenter->ability('view')),
+            actorLostAccess: ! $this->gate->forUser($this->fresh($actor) ?? $actor)->allows($view),
         );
 
         if (! $result->isEmpty()) {
@@ -137,7 +138,8 @@ final class ChangeService
         }
 
         $fresh = $this->fresh($actor) ?? throw new AuthorizationException(self::message('errors.not_signed_in'));
-        $this->gate->forUser($fresh)->authorize($this->accessCenter->ability('sessions.sign_out'), [$model]);
+        $ability = $this->accessCenter->ability('sessions.sign_out');
+        $this->gate->forUser($fresh)->authorize($ability, [$model]);
 
         $connection = $this->config->get('session.connection');
         $table = $this->config->get('session.table');

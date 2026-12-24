@@ -28,6 +28,7 @@ use Zarbinco\AccessCenter\Support\Icons;
  * @method static string|null labelColumn(string $table)
  * @method static string guard()
  * @method static string ability(string $action = 'manage')
+ * @method static list<string>|null abilityList(string $action)
  * @method static list<string> superRoles()
  * @method static list<string> protectedRoles()
  * @method static bool isSuperRole(string $role)
