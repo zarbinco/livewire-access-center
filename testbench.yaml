@@ -1,0 +1,39 @@
+# Settings for the workbench demo app: composer serve
+laravel: '@testbench'
+
+env:
+  - APP_NAME="Access Center workbench"
+  - DB_CONNECTION=sqlite
+  - SESSION_DRIVER=database
+  - AUTH_MODEL=Workbench\App\Models\User
+
+providers:
+  - Spatie\Permission\PermissionServiceProvider
+  - Livewire\LivewireServiceProvider
+  - Zarbinco\AccessCenter\AccessCenterServiceProvider
+  - Workbench\App\Providers\WorkbenchServiceProvider
+
+migrations:
+  - workbench/database/migrations
+
+seeders:
+  - Workbench\Database\Seeders\DatabaseSeeder
+
+workbench:
+  start: '/login'
+  install: true
+  health: false
+  discovers:
+    web: true
+    api: false
+    commands: false
+    components: false
+    views: false
+  build:
+    - create-sqlite-db
+    - db-wipe
+    - migrate-fresh:
+        --seed: true
+        --seeder: Workbench\Database\Seeders\DatabaseSeeder
+  assets: []
+  sync: []

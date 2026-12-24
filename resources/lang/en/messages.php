@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
     'title' => 'Access Center',
     'description' => 'Roles, permissions and the people who hold them.',

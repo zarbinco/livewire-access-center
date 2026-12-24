@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 // Configuration for zarbinco/livewire-access-center.
 // Publish it with: php artisan vendor:publish --tag=access-center-config
 

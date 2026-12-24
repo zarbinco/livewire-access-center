@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
     'title' => 'مرکز دسترسی',
     'description' => 'نقش‌ها، دسترسی‌ها و افرادی که آن‌ها را دارند.',

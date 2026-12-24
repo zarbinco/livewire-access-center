@@ -131,7 +131,7 @@ final class Features
     }
 
     /**
-     * @param  array<int, string>  $features
+     * @param  array<array-key, string>  $features
      */
     private function switch(array $features, bool $on): self
     {
