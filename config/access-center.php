@@ -137,18 +137,43 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Special roles
+    | Roles
     |--------------------------------------------------------------------------
     |
-    | Super roles always keep every permission, and at least one person must
-    | keep a super role. Protected roles cannot be renamed or deleted. Use
-    | role names as they are stored in the roles table.
+    | Super roles always keep every permission, at least one person must keep
+    | a super role, and only people with a super role can give or take one.
+    | Protected roles cannot be renamed or deleted. Use role names as they
+    | are stored in the roles table.
+    |
+    | Colours are the swatches offered next to the colour picker. Icons are
+    | the names offered for roles; null offers every built-in role icon.
     |
     */
 
     'roles' => [
         'super' => ['super-admin'],
         'protected' => [],
+        'colors' => [
+            '#2563eb', '#0891b2', '#0f766e', '#059669', '#65a30d', '#ca8a04',
+            '#ea580c', '#dc2626', '#db2777', '#9333ea', '#4f46e5', '#475569',
+        ],
+        'icons' => null,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Role details
+    |--------------------------------------------------------------------------
+    |
+    | The roles table holds only a name, so each role's label, description,
+    | colour and icon live in the package's own table. Give the class of
+    | your own RoleDetailsStore to keep them somewhere else.
+    |
+    */
+
+    'role_details' => [
+        'store' => null,
+        'table' => 'access_center_roles',
     ],
 
     /*
@@ -156,26 +181,44 @@ return [
     | Permission catalog
     |--------------------------------------------------------------------------
     |
-    | Where labels, groups and descriptions of permissions come from. Null
-    | shows the permission names from the database. You can also register
-    | a catalog class or enum from a service provider.
+    | Where labels, groups and descriptions of permissions come from:
+    |
+    | - null or 'database': the permission names in the database; the part
+    |   before the first dot is the group ("posts.create" is in "posts").
+    | - 'config': the 'permissions' list below.
+    | - a string-backed enum class, whose cases may implement
+    |   Zarbinco\AccessCenter\Contracts\DescribesPermission.
+    | - the class of your own Zarbinco\AccessCenter\Contracts\PermissionCatalog.
     |
     */
 
     'catalog' => null,
+
+    // Used when 'catalog' is 'config'. Labels and descriptions may be translation keys.
+    'permissions' => [
+        // 'posts.publish' => [
+        //     'label' => 'Publish posts',
+        //     'group' => 'Posts',
+        //     'description' => 'Make a post visible to everyone.',
+        //     'requires' => ['posts.view'],
+        //     'sensitive' => true,
+        // ],
+    ],
 
     /*
     |--------------------------------------------------------------------------
     | People
     |--------------------------------------------------------------------------
     |
-    | The user model and the columns shown for each person. Null uses the
-    | model of the guard's user provider. Contact details are masked by
-    | default, for example "s***@example.com".
+    | The user model and the columns shown for each person. A null model uses
+    | the model of the guard's user provider. Contact details are masked by
+    | default, for example "s***@example.com". Give the class of your own
+    | PeopleDirectory to show avatars, phone numbers or profile links.
     |
     */
 
     'people' => [
+        'directory' => null,
         'model' => null,
         'name' => 'name',
         'contact' => 'email',
@@ -218,6 +261,21 @@ return [
     */
 
     'assets_url' => null,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Extra icons
+    |--------------------------------------------------------------------------
+    |
+    | Icons to offer besides the built-in Heroicons, by name: the path of an
+    | SVG file, or 'blade:<icon name>' when your app uses blade-icons.
+    |
+    |     'forklift' => resource_path('svg/forklift.svg'),
+    |     'truck-fast' => 'blade:fas-truck-fast',
+    |
+    */
+
+    'icons' => [],
 
     /*
     |--------------------------------------------------------------------------

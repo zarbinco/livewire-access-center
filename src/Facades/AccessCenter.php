@@ -5,10 +5,21 @@ declare(strict_types=1);
 namespace Zarbinco\AccessCenter\Facades;
 
 use Illuminate\Support\Facades\Facade;
+use Zarbinco\AccessCenter\Contracts\PeopleDirectory;
+use Zarbinco\AccessCenter\Contracts\PermissionCatalog;
+use Zarbinco\AccessCenter\Contracts\RoleDetailsStore;
 use Zarbinco\AccessCenter\Support\Features;
+use Zarbinco\AccessCenter\Support\Icons;
 
 /**
  * @method static Features features()
+ * @method static Icons icons()
+ * @method static \Zarbinco\AccessCenter\AccessCenter catalog(PermissionCatalog|string $catalog)
+ * @method static \Zarbinco\AccessCenter\AccessCenter people(PeopleDirectory|string $directory)
+ * @method static \Zarbinco\AccessCenter\AccessCenter roleDetails(RoleDetailsStore|string $store)
+ * @method static PermissionCatalog permissionCatalog()
+ * @method static PeopleDirectory peopleDirectory()
+ * @method static RoleDetailsStore roleDetailsStore()
  * @method static string guard()
  * @method static string ability(string $action = 'manage')
  * @method static list<string> superRoles()

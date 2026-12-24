@@ -6,6 +6,7 @@ parameters:
     paths:
         - src
         - routes
+        - tests/Fixtures
     tmpDir: build/phpstan
     checkOctaneCompatibility: true
     checkModelProperties: true

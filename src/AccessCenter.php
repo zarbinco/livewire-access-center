@@ -4,17 +4,36 @@ declare(strict_types=1);
 
 namespace Zarbinco\AccessCenter;
 
+use BackedEnum;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Config\Repository;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Number;
+use Zarbinco\AccessCenter\Catalogs\ConfigCatalog;
+use Zarbinco\AccessCenter\Catalogs\DatabaseCatalog;
+use Zarbinco\AccessCenter\Catalogs\EnumCatalog;
+use Zarbinco\AccessCenter\Contracts\PeopleDirectory;
+use Zarbinco\AccessCenter\Contracts\PermissionCatalog;
+use Zarbinco\AccessCenter\Contracts\RoleDetailsStore;
+use Zarbinco\AccessCenter\Exceptions\InvalidConfigurationException;
+use Zarbinco\AccessCenter\People\EloquentPeopleDirectory;
+use Zarbinco\AccessCenter\Roles\DatabaseRoleDetailsStore;
 use Zarbinco\AccessCenter\Support\Features;
+use Zarbinco\AccessCenter\Support\Icons;
 
 /**
  * Entry point of the package, also reachable through the AccessCenter facade.
  */
 final class AccessCenter
 {
+    private PermissionCatalog|string|null $catalog = null;
+
+    private PeopleDirectory|string|null $people = null;
+
+    private RoleDetailsStore|string|null $roleDetails = null;
+
     public function __construct(
+        private readonly Container $container,
         private readonly Repository $config,
         private readonly Features $features,
     ) {}
@@ -22,6 +41,73 @@ final class AccessCenter
     public function features(): Features
     {
         return $this->features;
+    }
+
+    public function icons(): Icons
+    {
+        return $this->container->make(Icons::class);
+    }
+
+    /**
+     * Use this catalog for permission labels, groups and descriptions: a
+     * PermissionCatalog, its class name, or a string-backed enum class.
+     */
+    public function catalog(PermissionCatalog|string $catalog): self
+    {
+        $this->catalog = $catalog;
+
+        return $this;
+    }
+
+    /**
+     * Use this directory to find and show people: a PeopleDirectory or its class name.
+     */
+    public function people(PeopleDirectory|string $directory): self
+    {
+        $this->people = $directory;
+
+        return $this;
+    }
+
+    /**
+     * Keep role labels, descriptions, colours and icons in this store: a RoleDetailsStore or its class name.
+     */
+    public function roleDetails(RoleDetailsStore|string $store): self
+    {
+        $this->roleDetails = $store;
+
+        return $this;
+    }
+
+    public function permissionCatalog(): PermissionCatalog
+    {
+        $catalog = $this->catalog ?? $this->config->get('access-center.catalog');
+
+        return match (true) {
+            $catalog instanceof PermissionCatalog => $catalog,
+            $catalog === null, $catalog === 'database' => new DatabaseCatalog,
+            $catalog === 'config' => $this->container->make(ConfigCatalog::class),
+            is_string($catalog) && is_subclass_of($catalog, BackedEnum::class) => new EnumCatalog($catalog),
+            default => $this->make($catalog, PermissionCatalog::class, 'catalog'),
+        };
+    }
+
+    public function peopleDirectory(): PeopleDirectory
+    {
+        $directory = $this->people ?? $this->config->get('access-center.people.directory');
+
+        return $directory === null
+            ? $this->container->make(EloquentPeopleDirectory::class)
+            : $this->make($directory, PeopleDirectory::class, 'people.directory');
+    }
+
+    public function roleDetailsStore(): RoleDetailsStore
+    {
+        $store = $this->roleDetails ?? $this->config->get('access-center.role_details.store');
+
+        return $store === null
+            ? $this->container->make(DatabaseRoleDetailsStore::class)
+            : $this->make($store, RoleDetailsStore::class, 'role_details.store');
     }
 
     /**
@@ -126,6 +212,31 @@ final class AccessCenter
         }
 
         return number_format($number);
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param  class-string<T>  $contract
+     * @return T
+     */
+    private function make(mixed $value, string $contract, string $key): object
+    {
+        if ($value instanceof $contract) {
+            return $value;
+        }
+
+        if (is_string($value) && is_subclass_of($value, $contract)) {
+            $instance = $this->container->make($value);
+
+            if ($instance instanceof $contract) {
+                return $instance;
+            }
+        }
+
+        $given = is_string($value) ? $value : get_debug_type($value);
+
+        throw new InvalidConfigurationException("The Access Center setting [{$key}] must name a class that implements {$contract}; [{$given}] was given.");
     }
 
     /**
