@@ -124,6 +124,7 @@ return [
             'hint' => 'Type at least two letters of a name, or a whole email address.',
             'searching' => 'Searching…',
             'failed' => 'The search did not work. Check your connection and try again.',
+            'limited' => 'Too many searches. Wait a minute and try again.',
             'none' => 'Nobody found.',
             'member' => 'Already in this role',
             'has_access' => 'Has access',

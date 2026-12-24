@@ -10,6 +10,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Renderless;
 use Livewire\Attributes\Url;
@@ -128,21 +129,35 @@ final class Page extends Component
 
     /**
      * People who match a search term, to give someone their first role or
-     * permission. Only for people who may add someone.
+     * permission. Only for people who may add someone, and limited to
+     * people.searches_per_minute searches a minute for each viewer.
      *
-     * @return list<array{id: int|string, name: string, contact: string|null, avatar: string|null, url: string|null}>
+     * @return array{people: list<array{id: int|string, name: string, contact: string|null, avatar: string|null, url: string|null}>, limited: bool}
      */
     #[Renderless]
     public function searchPeople(string $term): array
     {
         if (! AccessCenter::features()->enabled('people.add') || Gate::denies(AccessCenter::ability('manage'))) {
-            return [];
+            return ['people' => [], 'limited' => false];
         }
 
-        return array_map(
-            static fn (Person $person): array => $person->toArray(),
-            AccessCenter::peopleDirectory()->search(mb_substr($term, 0, 100), 8),
-        );
+        $key = 'access-center:people-search:'.(Auth::id() ?? request()->ip());
+        $perMinute = config('access-center.people.searches_per_minute', 30);
+        $perMinute = is_numeric($perMinute) ? max(1, (int) $perMinute) : 30;
+
+        if (RateLimiter::tooManyAttempts($key, $perMinute)) {
+            return ['people' => [], 'limited' => true];
+        }
+
+        RateLimiter::hit($key, 60);
+
+        return [
+            'people' => array_map(
+                static fn (Person $person): array => $person->toArray(),
+                AccessCenter::peopleDirectory()->search(mb_substr($term, 0, 100), 8),
+            ),
+            'limited' => false,
+        ];
     }
 
     public function render(): View

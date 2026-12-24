@@ -803,7 +803,12 @@ function finderPage(overrides = {}, server = []) {
     const page = peopleEditor(overrides);
     page.$refs = { finderDialog: dialog(), finderInput: { focus() {} } };
     page.calls = [];
-    page.$wire = { searchPeople: async (term) => { page.calls.push(term); return typeof server === 'function' ? server(term) : server; } };
+    page.$wire = { searchPeople: async (term) => {
+        page.calls.push(term);
+        const people = typeof server === 'function' ? await server(term) : server;
+
+        return Array.isArray(people) ? { people, limited: false } : people;
+    } };
 
     return page;
 }
@@ -997,4 +1002,15 @@ test('offers signing out only when the feature and the ability allow it', async 
 
     await off.signOutEverywhere(3);
     assert.deepEqual(off.calls, []);
+});
+
+test('says so when the viewer searched too often', async () => {
+    const page = finderPage({}, { people: [], limited: true });
+
+    page.openFinder();
+    page.finder.term = 'nora';
+    await page.searchFinder();
+
+    assert.equal(page.finder.limited, true);
+    assert.deepEqual(page.finder.results, []);
 });

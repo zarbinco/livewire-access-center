@@ -23,7 +23,8 @@
         <div class="ac-finder-results" id="ac-finder-results" aria-live="polite">
             <p class="ac-muted" x-show="finder.searching">{{ __('access-center::messages.ui.finder.searching') }}</p>
             <p class="ac-alert ac-alert-error" x-show="!finder.searching && finder.failed">{{ __('access-center::messages.ui.finder.failed') }}</p>
-            <p class="ac-muted" x-show="!finder.searching && !finder.failed && finder.searched !== '' && !finder.results.length">{{ __('access-center::messages.ui.finder.none') }}</p>
+            <p class="ac-alert ac-alert-warning" x-show="!finder.searching && finder.limited">{{ __('access-center::messages.ui.finder.limited') }}</p>
+            <p class="ac-muted" x-show="!finder.searching && !finder.failed && !finder.limited && finder.searched !== '' && !finder.results.length">{{ __('access-center::messages.ui.finder.none') }}</p>
 
             <ul class="ac-people-list" x-show="!finder.searching && finder.results.length">
                 <template x-for="result in finder.results" :key="result.id">

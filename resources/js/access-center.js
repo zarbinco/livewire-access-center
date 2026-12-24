@@ -106,7 +106,7 @@ export function accessCenter() {
         /** "Sign out everywhere" in the person panel. */
         signOut: { id: null, confirming: false, busy: false, error: null },
         /** The dialog that finds someone to add, to the page or to a role. */
-        finder: { role: null, term: '', results: [], searching: false, searched: '', failed: false, request: 0 },
+        finder: { role: null, term: '', results: [], searching: false, searched: '', failed: false, limited: false, request: 0 },
         newPermission: { name: '', errors: {} },
         confirmingDelete: false,
         returnFocus: null,
@@ -913,7 +913,7 @@ export function accessCenter() {
                 return;
             }
 
-            this.finder = { role: roleId, term: '', results: [], searching: false, searched: '', failed: false, request: this.finder.request + 1 };
+            this.finder = { role: roleId, term: '', results: [], searching: false, searched: '', failed: false, limited: false, request: this.finder.request + 1 };
             this.$refs.finderDialog?.showModal();
             this.$nextTick(() => this.$refs.finderInput?.focus());
         },
@@ -936,7 +936,7 @@ export function accessCenter() {
             const request = ++this.finder.request;
 
             if ([...term].length < 2) {
-                this.finder = { ...this.finder, results: [], searching: false, searched: '', failed: false };
+                this.finder = { ...this.finder, results: [], searching: false, searched: '', failed: false, limited: false };
 
                 return;
             }
@@ -946,12 +946,15 @@ export function accessCenter() {
                 .some((value) => String(value ?? '').toLocaleLowerCase().includes(query)));
             let found = [];
             let failed = false;
+            let limited = false;
 
             if (this.allowed('people.add') && this.$wire) {
                 this.finder.searching = true;
 
                 try {
-                    found = await this.$wire.searchPeople(term);
+                    const answer = await this.$wire.searchPeople(term);
+                    found = answer?.people ?? [];
+                    limited = answer?.limited === true;
                 } catch {
                     failed = true;
                 }
@@ -969,7 +972,7 @@ export function accessCenter() {
                 }
             }
 
-            this.finder = { ...this.finder, results: results.slice(0, 12), searching: false, searched: term, failed };
+            this.finder = { ...this.finder, results: results.slice(0, 12), searching: false, searched: term, failed, limited };
         },
 
         /** How a search result stands: who they are and whether they can be picked. */

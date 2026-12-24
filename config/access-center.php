@@ -223,6 +223,8 @@ return [
         'name' => 'name',
         'contact' => 'email',
         'mask_contact' => true,
+        // Searches one person may run per minute when adding someone.
+        'searches_per_minute' => 30,
     ],
 
     /*
