@@ -59,6 +59,8 @@
         <section class="ac-panel" id="ac-panel" role="tabpanel" aria-labelledby="ac-tab-{{ $view }}" wire:key="ac-panel-{{ $view }}">
             @if ($view === 'matrix')
                 @include('access-center::livewire.partials.matrix')
+            @elseif ($view === 'people')
+                @include('access-center::livewire.partials.people')
             @else
                 <p class="ac-empty">{{ __('access-center::messages.coming_soon') }}</p>
             @endif
@@ -75,6 +77,7 @@
         @endunless
         @include('access-center::livewire.partials.role-sheet')
         @include('access-center::livewire.partials.permission-sheet')
+        @include('access-center::livewire.partials.person-sheet')
         @include('access-center::livewire.partials.toasts')
     </div>
 </div>

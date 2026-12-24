@@ -99,6 +99,10 @@ export function accessCenter() {
         selected: null,
         /** Id of the permission open in the panel. */
         selectedPermissionId: null,
+        /** Id of the person open in the panel. */
+        selectedPersonId: null,
+        peopleQuery: '',
+        peopleRole: '',
         newPermission: { name: '', errors: {} },
         confirmingDelete: false,
         returnFocus: null,
@@ -116,7 +120,24 @@ export function accessCenter() {
                 this.configure(JSON.parse(source.textContent));
             }
 
+            this.openFromAddress(globalThis.window?.location?.search ?? '');
             this.guardLeaving();
+        },
+
+        /**
+         * Open the person or role the address names, such as ?person=5 or
+         * ?role=2, so other pages of the app can link straight to them.
+         */
+        openFromAddress(search) {
+            const query = new URLSearchParams(search);
+            const person = query.get('person');
+            const role = query.get('role');
+
+            if (person !== null && this.findPerson(person)) {
+                this.selectPerson(this.findPerson(person).id);
+            } else if (role !== null && this.findRole(role)) {
+                this.select(this.findRole(role).id);
+            }
         },
 
         destroy() {
@@ -246,6 +267,16 @@ export function accessCenter() {
             return role.kind === 'super' ? this.t('every_permission') : this.tc('permissions', role.permissions.length);
         },
 
+        /**
+         * A link or image address from the people directory, if it is safe
+         * to use: http, https, or a path on this site.
+         */
+        safeUrl(url) {
+            const value = String(url ?? '').trim();
+
+            return /^(https?:\/\/|\/(?!\/))/i.test(value) ? value : null;
+        },
+
         iconLabel(name) {
             return String(name).replaceAll('-', ' ');
         },
@@ -360,6 +391,10 @@ export function accessCenter() {
 
             if (this.selectedPermissionId !== null && !this.selectedPermission) {
                 this.selectedPermissionId = null;
+            }
+
+            if (this.selectedPersonId !== null && !this.selectedPerson) {
+                this.selectedPersonId = null;
             }
 
             this.confirmingDelete = false;
@@ -636,10 +671,225 @@ export function accessCenter() {
 
             this.rememberFocus();
             this.selected = null;
+            this.selectedPersonId = null;
             this.selectedPermissionId = id;
             this.confirmingDelete = false;
             this.coalescing = null;
             this.focusSheet();
+        },
+
+        /* People */
+
+        findPerson(id, state = this.draft) {
+            return findById(state.people, id);
+        },
+
+        get selectedPerson() {
+            return this.selectedPersonId === null ? null : this.findPerson(this.selectedPersonId);
+        },
+
+        /**
+         * Open a person in the panel; opening the open one closes it.
+         */
+        selectPerson(id) {
+            if (this.selectedPersonId !== null && sameId(this.selectedPersonId, id)) {
+                this.close();
+
+                return;
+            }
+
+            this.rememberFocus();
+            this.selected = null;
+            this.selectedPermissionId = null;
+            this.selectedPersonId = id;
+            this.confirmingDelete = false;
+            this.focusSheet();
+        },
+
+        /** People shown in the People view: the search and the role filter applied. */
+        get visiblePeople() {
+            const query = this.peopleQuery.trim().toLocaleLowerCase();
+
+            return this.draft.people.filter((person) => {
+                if (this.peopleRole !== '' && !person.roles.some((id) => sameId(id, this.peopleRole))) {
+                    return false;
+                }
+
+                return query === '' || [person.name, person.contact].some((value) => String(value ?? '').toLocaleLowerCase().includes(query));
+            });
+        },
+
+        personRoles(person) {
+            return this.draft.roles.filter((role) => person.roles.some((id) => sameId(id, role.id)));
+        },
+
+        holdsSuper(person, state = this.draft) {
+            return state.roles.some((role) => role.kind === 'super' && person.roles.some((id) => sameId(id, role.id)));
+        },
+
+        /** Whether the viewer holds a super role, as saved. Only they may give or take one. */
+        get actorIsSuper() {
+            const actor = this.base.actor === null || this.base.actor === undefined ? null : this.findPerson(this.base.actor, this.base);
+
+            return actor !== null && this.holdsSuper(actor, this.base);
+        },
+
+        /** Whether the person had any role or direct permission before these changes. */
+        hadAccess(person) {
+            const before = this.findPerson(person.id, this.base);
+
+            return Boolean(before) && (before.roles.length > 0 || (before.permissions ?? []).length > 0);
+        },
+
+        /**
+         * Whether taking this role from this person would leave nobody with a super role.
+         */
+        isLastSuper(person, role) {
+            if (role.kind !== 'super' || !person.roles.some((id) => sameId(id, role.id))) {
+                return false;
+            }
+
+            return !this.draft.people.some((other) => (other === person
+                ? other.roles.some((id) => !sameId(id, role.id) && this.findRole(id)?.kind === 'super')
+                : this.holdsSuper(other)));
+        },
+
+        /** Why a role cannot be given to or taken from a person here, or null. */
+        assignBlock(person, role) {
+            if (!person || !role || !this.allowed(this.hadAccess(person) ? 'people.assign' : 'people.add')) {
+                return 'not_allowed';
+            }
+
+            if (role.kind === 'super' && !this.actorIsSuper) {
+                return 'super_only';
+            }
+
+            if (this.isLastSuper(person, role)) {
+                return 'last_super';
+            }
+
+            return null;
+        },
+
+        canAssign(person, role) {
+            return this.assignBlock(person, role) === null;
+        },
+
+        toggleRole(personId, roleId) {
+            const person = this.findPerson(personId);
+            const role = this.findRole(roleId);
+
+            if (!this.canAssign(person, role)) {
+                return;
+            }
+
+            this.mutate(() => {
+                person.roles = person.roles.some((id) => sameId(id, roleId))
+                    ? person.roles.filter((id) => !sameId(id, roleId))
+                    : [...person.roles, role.id];
+            });
+        },
+
+        canGrant(person) {
+            return Boolean(person) && this.allowed('people.direct_permissions') && (this.hadAccess(person) || this.allowed('people.add'));
+        },
+
+        toggleDirect(personId, name) {
+            const person = this.findPerson(personId);
+
+            if (!this.canGrant(person) || !this.findPermission(name)) {
+                return;
+            }
+
+            this.mutate(() => {
+                const held = person.permissions ?? [];
+                person.permissions = held.includes(name) ? held.filter((item) => item !== name) : [...held, name];
+            });
+        },
+
+        /** Whether this viewer may take anything from the person here. */
+        canRemoveAll(person) {
+            return Boolean(person)
+                && (person.roles.some((id) => this.canAssign(person, this.findRole(id)))
+                    || (this.canGrant(person) && (person.permissions ?? []).length > 0));
+        },
+
+        /** Take every role and direct permission the person may lose here. */
+        removeAllAccess(personId) {
+            const person = this.findPerson(personId);
+
+            if (!person) {
+                return;
+            }
+
+            const roles = person.roles.filter((id) => this.canAssign(person, this.findRole(id)));
+            const permissions = this.canGrant(person) ? [] : (person.permissions ?? []);
+
+            if (roles.length === 0 && permissions.length === (person.permissions ?? []).length) {
+                return;
+            }
+
+            this.mutate(() => {
+                person.roles = person.roles.filter((id) => !roles.some((removed) => sameId(removed, id)));
+                person.permissions = permissions;
+            });
+        },
+
+        /** The state of a person's role: on, off, add or rem. */
+        membershipState(person, role) {
+            const now = person.roles.some((id) => sameId(id, role.id));
+            const before = this.findPerson(person.id, this.base);
+            const was = Boolean(before) && before.roles.some((id) => sameId(id, role.id));
+
+            return now ? (was ? 'on' : 'add') : (was ? 'rem' : 'off');
+        },
+
+        directState(person, name) {
+            const now = (person.permissions ?? []).includes(name);
+            const before = this.findPerson(person.id, this.base);
+            const was = Boolean(before) && (before.permissions ?? []).includes(name);
+
+            return now ? (was ? 'on' : 'add') : (was ? 'rem' : 'off');
+        },
+
+        /**
+         * What a person can do: each permission with where it comes from.
+         *
+         * @returns {{all: boolean, permissions: Array<{permission: object, sources: string[]}>}}
+         */
+        effective(person) {
+            if (this.holdsSuper(person)) {
+                return { all: true, permissions: [] };
+            }
+
+            const roles = this.personRoles(person);
+            const permissions = [];
+
+            for (const permission of this.draft.permissions) {
+                const sources = roles.filter((role) => role.permissions.includes(permission.name)).map((role) => role.label);
+
+                if ((person.permissions ?? []).includes(permission.name)) {
+                    sources.push(this.t('person_sheet.direct_source'));
+                }
+
+                if (sources.length) {
+                    permissions.push({ permission, sources });
+                }
+            }
+
+            return { all: false, permissions };
+        },
+
+        personSummary(person) {
+            const roles = this.personRoles(person);
+
+            if (this.holdsSuper(person)) {
+                return this.t('every_permission');
+            }
+
+            const count = this.effective(person).permissions.length;
+
+            return roles.length || count ? this.tc('permissions', count) : this.t('person_sheet.no_access');
         },
 
         /* New role */
@@ -711,6 +961,7 @@ export function accessCenter() {
 
             this.rememberFocus();
             this.selectedPermissionId = null;
+            this.selectedPersonId = null;
             this.selected = roleId;
             this.confirmingDelete = false;
             this.coalescing = null;
@@ -735,6 +986,7 @@ export function accessCenter() {
         close() {
             this.selected = null;
             this.selectedPermissionId = null;
+            this.selectedPersonId = null;
             this.confirmingDelete = false;
 
             const origin = this.returnFocus;
@@ -760,7 +1012,7 @@ export function accessCenter() {
             if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z' && !typing && this.canUndo) {
                 event.preventDefault();
                 this.undo();
-            } else if (event.key === 'Escape' && (this.selected !== null || this.selectedPermissionId !== null)) {
+            } else if (event.key === 'Escape' && (this.selected !== null || this.selectedPermissionId !== null || this.selectedPersonId !== null)) {
                 event.preventDefault();
                 this.close();
             }
@@ -877,9 +1129,24 @@ export function accessCenter() {
         get sensitiveGiven() {
             const names = new Set();
 
+            const sensitive = (name) => Boolean(this.findPermission(name)?.sensitive);
+
             for (const change of this.changes) {
                 if ((change.type === 'role.permissions' || change.type === 'person.permissions') && change.added) {
-                    change.added.filter((name) => this.findPermission(name)?.sensitive).forEach((name) => names.add(name));
+                    change.added.filter(sensitive).forEach((name) => names.add(name));
+                }
+
+                if (change.type === 'person.roles' && change.added.length) {
+                    const before = this.findPerson(change.person.id, this.base);
+                    const held = new Set(before ? [
+                        ...(before.permissions ?? []),
+                        ...this.base.roles.filter((role) => before.roles.some((id) => sameId(id, role.id))).flatMap((role) => role.permissions),
+                    ] : []);
+
+                    change.added
+                        .flatMap((role) => role?.permissions ?? [])
+                        .filter((name) => sensitive(name) && !held.has(name))
+                        .forEach((name) => names.add(name));
                 }
             }
 

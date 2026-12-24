@@ -128,12 +128,14 @@
                     <p class="ac-muted" x-show="!members(role).length">{{ __('access-center::messages.ui.sheet.no_people') }}</p>
                     <ul class="ac-people-list" x-show="members(role).length">
                         <template x-for="person in members(role)" :key="person.id">
-                            <li class="ac-person-row">
-                                <span class="ac-avatar" aria-hidden="true" x-text="initial(person.name)"></span>
-                                <span class="ac-person-text">
-                                    <span class="ac-person-name" x-text="person.name"></span>
-                                    <span class="ac-person-contact" x-show="person.contact" x-text="person.contact"></span>
-                                </span>
+                            <li>
+                                <button type="button" class="ac-person-row ac-person-open" x-on:click="selectPerson(person.id)">
+                                    <span class="ac-avatar" aria-hidden="true" x-text="initial(person.name)"></span>
+                                    <span class="ac-person-text">
+                                        <span class="ac-person-name" dir="auto" x-text="person.name"></span>
+                                        <span class="ac-person-contact" x-show="person.contact" x-text="person.contact"></span>
+                                    </span>
+                                </button>
                             </li>
                         </template>
                     </ul>

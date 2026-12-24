@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { accessCenter, nextCell, nextTabIndex, register } from '../../resources/js/access-center.js';
+import { buildChangeSet } from '../../resources/js/lib/changes.js';
 
 test('arrow keys move to the next and previous tab and wrap around', () => {
     assert.equal(nextTabIndex(0, 3, 'ArrowRight'), 1);
@@ -619,4 +620,181 @@ test('a role and a permission are never open at the same time', () => {
     page.select(2);
     assert.equal(page.selectedPermission, null);
     assert.equal(page.selectedRole.name, 'editor');
+});
+
+function peopleEditor(overrides = {}) {
+    const keys = ['roles.permissions', 'people.assign', 'people.add', 'people.direct_permissions'];
+    const features = Object.fromEntries(keys.map((key) => [key, true]));
+
+    return editor({
+        features,
+        can: { ...features },
+        copy: { ...copy, person_sheet: { direct_source: 'directly', no_access: 'No access' } },
+        ...overrides,
+    });
+}
+
+test('finds people by name, contact and role', () => {
+    const page = peopleEditor();
+    page.draft.people[1].contact = 'reza@example.com';
+
+    assert.deepEqual(page.visiblePeople.map((person) => person.id), [1, 2, 3]);
+
+    page.peopleQuery = '  EXAMPLE ';
+    assert.deepEqual(page.visiblePeople.map((person) => person.id), [2]);
+
+    page.peopleQuery = '';
+    page.peopleRole = '2';
+    assert.deepEqual(page.visiblePeople.map((person) => person.id), [2, 3]);
+});
+
+test('gives and takes roles, and only a super holder touches super roles', () => {
+    const page = peopleEditor();
+
+    page.toggleRole(3, 3);
+    page.toggleRole(3, 2);
+    assert.deepEqual(page.findPerson(3).roles, [3]);
+    assert.equal(page.membershipState(page.findPerson(3), page.findRole(3)), 'add');
+    assert.equal(page.membershipState(page.findPerson(3), page.findRole(2)), 'rem');
+
+    page.toggleRole(2, 1);
+    assert.deepEqual(page.findPerson(2).roles, [2, 1], 'the viewer holds the super role');
+
+    const outsider = peopleEditor({ snapshot: { ...snapshot, actor: 2 } });
+    outsider.toggleRole(3, 1);
+    assert.equal(outsider.assignBlock(outsider.findPerson(3), outsider.findRole(1)), 'super_only');
+    assert.deepEqual(outsider.findPerson(3).roles, [2]);
+});
+
+test('someone must keep a super role', () => {
+    const page = peopleEditor();
+    const sara = page.findPerson(1);
+
+    assert.equal(page.assignBlock(sara, page.findRole(1)), 'last_super');
+    page.toggleRole(1, 1);
+    assert.deepEqual(sara.roles, [1]);
+
+    page.toggleRole(2, 1);
+    assert.equal(page.assignBlock(sara, page.findRole(1)), null, 'another person holds it now');
+    page.toggleRole(1, 1);
+    assert.deepEqual(sara.roles, []);
+    assert.equal(page.assignBlock(page.findPerson(2), page.findRole(1)), 'last_super');
+});
+
+test('people need their own abilities to change', () => {
+    const noAssign = peopleEditor({ can: { 'people.assign': false, 'people.add': true } });
+    const readOnly = peopleEditor({ readOnly: true });
+
+    noAssign.toggleRole(3, 3);
+    readOnly.toggleRole(3, 3);
+
+    assert.equal(noAssign.assignBlock(noAssign.findPerson(3), noAssign.findRole(3)), 'not_allowed');
+    assert.deepEqual(noAssign.findPerson(3).roles, [2]);
+    assert.deepEqual(readOnly.findPerson(3).roles, [2]);
+    assert.equal(readOnly.canGrant(readOnly.findPerson(3)), false);
+    assert.equal(readOnly.canRemoveAll(readOnly.findPerson(3)), false);
+});
+
+test('grants and revokes direct permissions when the feature is on', () => {
+    const page = peopleEditor();
+    const off = peopleEditor({ features: { 'people.assign': true } });
+
+    page.toggleDirect(3, 'posts.update');
+    page.toggleDirect(3, 'not.a.permission');
+    off.toggleDirect(3, 'posts.update');
+
+    assert.deepEqual(page.findPerson(3).permissions, ['posts.update']);
+    assert.equal(page.directState(page.findPerson(3), 'posts.update'), 'add');
+    assert.deepEqual(off.findPerson(3).permissions, []);
+    assert.deepEqual(page.changes.map((change) => change.type), ['person.permissions']);
+
+    page.toggleDirect(3, 'posts.update');
+    assert.equal(page.changeCount, 0);
+});
+
+test('shows what a person can do and where it comes from', () => {
+    const page = peopleEditor();
+    const ali = page.findPerson(3);
+
+    page.toggleDirect(3, 'posts.view');
+
+    assert.deepEqual(page.effective(ali).permissions.map((item) => [item.permission.name, item.sources]), [
+        ['posts.view', ['Editor', 'directly']],
+        ['posts.publish', ['Editor']],
+    ]);
+    assert.deepEqual(page.effective(page.findPerson(1)), { all: true, permissions: [] });
+    assert.equal(page.personSummary(ali), '2 permissions');
+    assert.equal(page.personSummary(page.findPerson(1)), 'Every permission');
+
+    page.removeAllAccess(3);
+    assert.equal(page.personSummary(ali), 'No access');
+});
+
+test('removes all access a person may lose, and nothing else', () => {
+    const page = peopleEditor();
+    page.toggleRole(2, 1);
+    page.toggleDirect(2, 'posts.view');
+
+    page.removeAllAccess(1);
+    assert.deepEqual(page.findPerson(1).roles, []);
+
+    page.removeAllAccess(2);
+    assert.deepEqual(page.findPerson(2).roles, [1], 'the last super role stays');
+    assert.deepEqual(page.findPerson(2).permissions, []);
+
+    assert.deepEqual(buildChangeSet(page.base, page.draft).people, [
+        { id: 1, remove: [1] },
+        { id: 2, add: [1], remove: [2] },
+    ]);
+});
+
+test('warns about sensitive permissions that come with a new role', () => {
+    const page = peopleEditor();
+
+    page.toggleRole(3, 3);
+    assert.deepEqual(page.sensitiveGiven, []);
+
+    page.toggle(3, 'posts.publish');
+    assert.deepEqual(page.sensitiveGiven, ['posts.publish'], 'the role itself gets it');
+
+    const fresh = peopleEditor();
+    fresh.draft.people.push({ id: 4, name: 'Mina', roles: [], permissions: [] });
+    fresh.base.people.push({ id: 4, name: 'Mina', roles: [], permissions: [] });
+    fresh.toggleRole(4, 2);
+    assert.deepEqual(fresh.sensitiveGiven, ['posts.publish']);
+
+    fresh.toggleRole(3, 2);
+    assert.deepEqual(fresh.findPerson(3).roles, []);
+    assert.deepEqual(fresh.sensitiveGiven, ['posts.publish'], 'Ali lost it; nobody new gets it twice');
+});
+
+test('opens the person or role named in the address', () => {
+    const page = peopleEditor();
+
+    page.openFromAddress('?view=people&person=3&role=2');
+    assert.equal(page.selectedPerson.name, 'Ali', 'a person wins over a role');
+
+    const other = peopleEditor();
+    other.openFromAddress('?role=2');
+    assert.equal(other.selectedRole.id, 2);
+
+    const unknown = peopleEditor();
+    unknown.openFromAddress('?person=99');
+    assert.equal(unknown.selectedPerson, null);
+});
+
+test('only one panel is open at a time', () => {
+    const page = peopleEditor();
+
+    page.select(2);
+    page.selectPerson(3);
+    assert.equal(page.selected, null);
+    assert.equal(page.selectedPerson.id, 3);
+
+    page.selectPermission(1);
+    assert.equal(page.selectedPersonId, null);
+
+    page.selectPerson(3);
+    page.selectPerson(3);
+    assert.equal(page.selectedPersonId, null, 'opening the open person closes it');
 });

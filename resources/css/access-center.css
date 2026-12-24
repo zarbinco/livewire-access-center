@@ -1480,6 +1480,215 @@ textarea.ac-input {
     font-weight: 600;
 }
 
+/* People */
+
+.ac-toolbar-spread {
+    justify-content: space-between;
+}
+
+.ac-filters {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.ac-search {
+    position: relative;
+    flex: 1 1 14rem;
+    max-inline-size: 24rem;
+}
+
+.ac-search svg {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 0.75rem;
+    inline-size: 1rem;
+    block-size: 1rem;
+    color: var(--ac-muted);
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.ac-search .ac-input {
+    padding-inline-start: 2.25rem;
+}
+
+.ac-select {
+    flex: 0 1 12rem;
+}
+
+.ac-person-list {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ac-person-card {
+    display: grid;
+    grid-template-columns: auto minmax(10rem, 16rem) 1fr;
+    align-items: center;
+    gap: 0.75rem;
+    inline-size: 100%;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid transparent;
+    border-radius: var(--ac-radius-small);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.ac-person-card:hover,
+.ac-person-card[aria-expanded="true"] {
+    border-color: var(--ac-border);
+    background: var(--ac-surface);
+}
+
+.ac-person-card:focus-visible,
+.ac-person-open:focus-visible {
+    outline: none;
+    box-shadow: var(--ac-focus-ring);
+}
+
+.ac-person-open {
+    inline-size: 100%;
+    border: 0;
+    border-radius: var(--ac-radius-small);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.ac-person-open:hover {
+    background: var(--ac-surface);
+}
+
+.ac-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    min-inline-size: 0;
+}
+
+.ac-chip {
+    display: inline-flex;
+    align-items: center;
+    max-inline-size: 12rem;
+    padding: 0.125rem 0.625rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--ac-role, var(--ac-primary)) 14%, var(--ac-bg));
+    color: color-mix(in oklab, var(--ac-role, var(--ac-primary)) 70%, var(--ac-text));
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ac-chip[data-state="add"] {
+    outline: 2px dashed var(--ac-success);
+    outline-offset: -2px;
+}
+
+.ac-chip-plain {
+    background: var(--ac-surface);
+    color: var(--ac-muted);
+}
+
+.ac-avatar {
+    position: relative;
+}
+
+.ac-avatar img {
+    inline-size: 100%;
+    block-size: 100%;
+    border-radius: inherit;
+    object-fit: cover;
+}
+
+.ac-avatar-large {
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    font-size: 1rem;
+}
+
+.ac-online {
+    position: absolute;
+    inset-block-end: -0.0625rem;
+    inset-inline-end: -0.0625rem;
+    inline-size: 0.625rem;
+    block-size: 0.625rem;
+    border: 2px solid var(--ac-bg);
+    border-radius: 999px;
+    background: var(--ac-success);
+}
+
+.ac-tag-online {
+    background: color-mix(in oklab, var(--ac-success) 14%, var(--ac-bg));
+    color: color-mix(in oklab, var(--ac-success) 70%, var(--ac-text));
+}
+
+.ac-link {
+    color: var(--ac-primary);
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.ac-sheet-person {
+    --ac-role: var(--ac-primary);
+}
+
+.ac-effective {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ac-effective-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.125rem 0.75rem;
+    padding: 0.4375rem 0.25rem;
+    border-block-end: 1px solid var(--ac-border);
+    font-size: 0.875rem;
+}
+
+.ac-effective-item:last-child {
+    border-block-end: 0;
+}
+
+.ac-effective-label {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+    font-weight: 600;
+}
+
+.ac-effective-source {
+    color: var(--ac-muted);
+    font-size: 0.8125rem;
+}
+
+@container (max-width: 40rem) {
+    .ac-person-card {
+        grid-template-columns: auto 1fr;
+    }
+
+    .ac-person-card .ac-chips {
+        grid-column: 2;
+    }
+}
+
 /* Narrow screens */
 
 @container (max-width: 40rem) {

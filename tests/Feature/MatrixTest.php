@@ -134,3 +134,23 @@ it('keeps the drawn parts away from Livewire updates', function (): void {
         ->assertSeeHtml('<div class="ac-matrix-wrap" wire:ignore>')
         ->assertSeeHtml('<div class="ac-overlays" wire:ignore>');
 });
+
+it('draws the people list in the people view only', function (): void {
+    Livewire::actingAs(samplePerson('admin@example.com'))
+        ->test(Page::class)
+        ->set('view', 'people')
+        ->assertSeeHtml('<div class="ac-people-wrap" wire:ignore>')
+        ->assertSeeHtml('placeholder="Search people"')
+        ->assertDontSeeHtml('access-center::messages')
+        ->set('view', 'matrix')
+        ->assertDontSeeHtml('class="ac-people-wrap"');
+});
+
+it('has a person panel for everyone who may view', function (): void {
+    Gate::define('access-center.view', fn (User $user): bool => $user->hasRole(['super-admin', 'support']));
+
+    Livewire::actingAs(samplePerson('support@example.com'))
+        ->test(Page::class)
+        ->assertSeeHtml('id="ac-person-sheet"')
+        ->assertSeeHtml('Remove all access');
+});
