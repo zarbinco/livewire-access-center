@@ -27,11 +27,11 @@ it('ends every session of a person and replaces their remember-me token', functi
     addSession('phone', $this->editor->id);
     addSession('laptop', $this->editor->id);
     addSession('admin', $this->admin->id);
-    DB::table('users')->whereKey($this->editor->id)->update(['remember_token' => 'old-token']);
+    DB::table('users')->where('id', $this->editor->id)->update(['remember_token' => 'old-token']);
 
     expect(AccessCenter::signOutEverywhere($this->editor, $this->admin))->toBe(2)
         ->and(DB::table('sessions')->pluck('id')->all())->toBe(['admin'])
-        ->and(DB::table('users')->whereKey($this->editor->id)->value('remember_token'))->not->toBe('old-token');
+        ->and(DB::table('users')->where('id', $this->editor->id)->value('remember_token'))->not->toBe('old-token');
 
     Event::assertDispatched(SessionsEnded::class, fn (SessionsEnded $event): bool => $event->person->is($this->editor) && $event->sessions === 2 && $event->actor->is($this->admin));
 });

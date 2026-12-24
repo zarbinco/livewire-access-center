@@ -72,7 +72,9 @@ final class EloquentPeopleDirectory implements PeopleDirectory
 
         return array_values($instance->newQuery()
             ->where(static function (Builder $query) use ($name, $contact, $like, $masked, $term): void {
-                $query->where($name, 'like', $like);
+                // whereLike ignores letter case in every database
+                // (PostgreSQL's LIKE does not by itself).
+                $query->whereLike($name, $like);
 
                 if ($contact === null) {
                     return;
@@ -83,7 +85,7 @@ final class EloquentPeopleDirectory implements PeopleDirectory
                 if ($masked) {
                     $query->orWhereIn($contact, array_values(array_unique([$term, mb_strtolower($term)])));
                 } else {
-                    $query->orWhere($contact, 'like', $like);
+                    $query->orWhereLike($contact, $like);
                 }
             })
             ->orderBy($name)
