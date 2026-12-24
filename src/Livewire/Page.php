@@ -176,6 +176,7 @@ final class Page extends Component
             'palette' => AccessCenter::features()->enabled('command_palette'),
             'rtl' => AccessCenter::isRtl(app()->getLocale()),
             'theme' => $this->theme(),
+            'font' => AccessCenter::font(),
             'assets' => app(Assets::class),
             'client' => $this->client($snapshot, $readOnly),
         ]);

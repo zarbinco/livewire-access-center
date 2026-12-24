@@ -332,6 +332,38 @@ final class AccessCenter
     }
 
     /**
+     * The page's font from config('access-center.font'): null for the
+     * package's own font stack, 'inherit' for the layout's font, or a CSS
+     * font-family list. A value that is not a plain font-family list is
+     * ignored, so it cannot break out of the style attribute.
+     */
+    public function font(): ?string
+    {
+        $font = $this->config->get('access-center.font');
+
+        if (! is_string($font) || trim($font) === '') {
+            return null;
+        }
+
+        $font = trim($font);
+
+        if (strtolower($font) === 'inherit') {
+            return 'inherit';
+        }
+
+        return self::isFontFamily($font) ? $font : null;
+    }
+
+    /**
+     * Whether a value is a plain CSS font-family list: names, quotes,
+     * commas and spaces only.
+     */
+    public static function isFontFamily(string $value): bool
+    {
+        return mb_strlen($value) <= 300 && preg_match('/\A[\p{L}\p{N}\s,\'"._-]+\z/u', $value) === 1;
+    }
+
+    /**
      * The page path, or null when the app registers no page route.
      */
     public function path(): ?string

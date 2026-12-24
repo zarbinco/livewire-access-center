@@ -31,6 +31,7 @@ use Zarbinco\AccessCenter\Support\Icons;
  * @method static bool isSuperRole(string $role)
  * @method static bool isProtectedRole(string $role)
  * @method static bool holdsSuperRole(\Illuminate\Contracts\Auth\Authenticatable $user)
+ * @method static string|null font()
  * @method static string|null path()
  * @method static bool isRtl(string|null $locale = null)
  * @method static string formatNumber(int $number)

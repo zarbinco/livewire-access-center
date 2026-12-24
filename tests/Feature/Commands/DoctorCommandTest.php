@@ -99,3 +99,11 @@ it('warns when the page has no auth middleware', function (): void {
 
     $this->artisan('access-center:doctor')->expectsOutputToContain('has no auth middleware')->assertSuccessful();
 });
+
+it('reports the font, and warns about one it cannot use', function (): void {
+    config(['access-center.font' => '"Vazirmatn", sans-serif']);
+    $this->artisan('access-center:doctor')->expectsOutputToContain('"Vazirmatn", sans-serif');
+
+    config(['access-center.font' => 'Inter; color: red']);
+    $this->artisan('access-center:doctor')->expectsOutputToContain('Not a plain CSS font-family list');
+});

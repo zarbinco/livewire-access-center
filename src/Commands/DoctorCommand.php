@@ -270,6 +270,14 @@ final class DoctorCommand extends Command
         } else {
             $this->add('fail', 'Layout', 'The layout view ['.(is_string($view) ? $view : get_debug_type($view)).'] does not exist.');
         }
+
+        $font = $config->get('access-center.font');
+
+        if (is_string($font) && trim($font) !== '' && $accessCenter->font() === null) {
+            $this->add('warn', 'Font', 'Not a plain CSS font-family list, so the package\'s own font is used: '.$font);
+        } elseif ($accessCenter->font() !== null) {
+            $this->add('ok', 'Font', $accessCenter->font() === 'inherit' ? 'The layout\'s font.' : (string) $accessCenter->font());
+        }
     }
 
     private function icons(AccessCenter $accessCenter, Repository $config): void

@@ -52,11 +52,18 @@ return [
     | Tailwind's class-based dark mode and Flux. When your app uses daisyUI,
     | the page takes its theme colours.
     |
+    | Font: null keeps the package's own system font stack, 'inherit' uses
+    | the font of your layout, and any other value is a CSS font-family
+    | list, such as '"Vazirmatn", sans-serif'. The package loads no font
+    | files, so load the font in your layout or stylesheet.
+    |
     */
 
     'layout' => null,
 
     'theme' => 'auto',
+
+    'font' => null,
 
     /*
     |--------------------------------------------------------------------------

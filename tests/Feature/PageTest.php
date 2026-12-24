@@ -150,6 +150,33 @@ it('follows the theme setting', function (): void {
     Livewire::actingAs($admin)->test(Page::class)->assertSeeHtml('data-ac-theme="auto"');
 });
 
+it('follows the font setting', function (): void {
+    $admin = samplePerson('admin@example.com');
+
+    Livewire::actingAs($admin)->test(Page::class)
+        ->assertDontSeeHtml('data-ac-font')
+        ->assertDontSeeHtml('--ac-font:');
+
+    config(['access-center.font' => 'inherit']);
+    Livewire::actingAs($admin)->test(Page::class)->assertSeeHtml('data-ac-font="inherit"');
+
+    config(['access-center.font' => '"Vazirmatn", Tahoma, sans-serif']);
+    Livewire::actingAs($admin)->test(Page::class)->assertSeeHtml('style="--ac-font: &quot;Vazirmatn&quot;, Tahoma, sans-serif"');
+});
+
+it('ignores a font setting that is not a plain font-family list', function (string $font): void {
+    config(['access-center.font' => $font]);
+
+    expect(AccessCenter::font())->toBeNull();
+
+    Livewire::actingAs(samplePerson('admin@example.com'))->test(Page::class)->assertDontSeeHtml('--ac-font:');
+})->with([
+    'a second declaration' => ['Inter; color: red'],
+    'a closing quote and tag' => ['Inter" onmouseover="alert(1)'],
+    'a url' => ['url(https://example.com/font.woff2)'],
+    'braces' => ['Inter } body { display: none'],
+]);
+
 it('registers the page at the configured path and gate', function (): void {
     config(['access-center.path' => '/admin/access/', 'access-center.abilities.view' => 'open-access-center']);
     Gate::define('open-access-center', fn (User $user): bool => $user->email === 'writer@example.com');

@@ -2,6 +2,7 @@
     class="ac"
     id="access-center"
     data-ac-theme="{{ $theme }}"
+    @if ($font === 'inherit') data-ac-font="inherit" @elseif ($font !== null) style="--ac-font: {{ $font }}" @endif
     dir="{{ $rtl ? 'rtl' : 'ltr' }}"
     x-data="accessCenter"
     x-on:keydown.window="onKeydown($event)"

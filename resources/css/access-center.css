@@ -58,6 +58,11 @@
     text-align: start;
 }
 
+/* config('access-center.font') is 'inherit': use the layout's font. */
+.ac[data-ac-font="inherit"] {
+    font-family: inherit;
+}
+
 .ac *,
 .ac *::before,
 .ac *::after {
