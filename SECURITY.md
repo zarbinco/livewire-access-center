@@ -6,7 +6,8 @@ Until 1.0, security fixes go into the latest 0.x release only.
 
 | Version | Supported |
 | --- | --- |
-| 0.1.x | Yes |
+| 0.2.x | Yes |
+| 0.1.x | No |
 
 ## Reporting a vulnerability
 

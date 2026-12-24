@@ -6,6 +6,26 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-24
+
+### Added
+
+- UI kits: `ui` decides how the page's controls (buttons, fields, switches, badges, tabs, tiles and alerts) are drawn. `'native'` keeps the package's own CSS, `'tailwind'` uses Tailwind CSS v4 utilities (for apps such as the Laravel starter kits with Flux), and `'mary'` uses daisyUI 5 classes, the ones maryUI's components render, so the controls take the app's daisyUI theme. The layout always comes from the package's own CSS. `ui_classes` replaces the classes of single elements.
+- `access-center:install` asks for the UI kit when the app builds Tailwind CSS v4, suggests `mary` when the stylesheet uses daisyUI, and adds the package's views to the `@source` lines of the app's Tailwind stylesheet, also a Sass entry under `resources/sass`. `access-center:doctor` checks the kit, the `@source` lines, daisyUI for `mary` and the layout.
+- `font`: `null` keeps the package's system font stack, `'inherit'` uses the layout's font, and any other value is a CSS font-family list. The doctor warns about a value it cannot use.
+- `label_columns`: read role and permission labels from a column of spatie's own tables, such as `title`, and save role labels there, for apps that already keep display names in those tables.
+- `groups`: names for permission groups (translation keys allowed). Named groups come first in the page, in the order given.
+- An ability in `abilities` may be a list of permission or gate names, of which one is enough, such as `'view' => ['users.view', 'roles.manage']`. Holders of a super role always pass. The doctor lists them and warns about names that are neither a gate nor a permission.
+
+### Changed
+
+- The default `'database'` catalog now takes details (label, group, description, requirements, sensitive) from the `permissions` config for the permissions listed there, so an app describes only the permissions that need it. The database still decides which permissions exist.
+- With the native kit, the page's main colour also follows Tailwind's `--color-accent` (Flux) when there is no daisyUI `--color-primary`.
+
+### Fixed
+
+- Dialogs stay centred in apps whose CSS resets the margins of every element, such as Tailwind's preflight.
+
 ## [0.1.0] - 2026-12-24
 
 First release.
@@ -42,5 +62,6 @@ First release.
 - `theme` may be `'class'`: dark when `<html>` has the class `dark`, as Flux and Tailwind's class-based dark mode set it.
 - Documentation: a README that takes a new app from install to a working page, a guide to every configuration key (`docs/configuration.md`), a guide to plugging in your own catalog, people directory, role details store, notifier, findings, icons and gates, with the PHP API and events (`docs/extending.md`), a security policy and a contributing guide.
 
-[Unreleased]: https://github.com/zarbinco/livewire-access-center/compare/0.1.0...HEAD
+[Unreleased]: https://github.com/zarbinco/livewire-access-center/compare/0.2.0...HEAD
+[0.2.0]: https://github.com/zarbinco/livewire-access-center/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/zarbinco/livewire-access-center/releases/tag/0.1.0
