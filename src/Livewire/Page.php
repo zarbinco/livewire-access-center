@@ -26,6 +26,7 @@ use Zarbinco\AccessCenter\Exceptions\GuardrailException;
 use Zarbinco\AccessCenter\Exceptions\StaleSnapshotException;
 use Zarbinco\AccessCenter\Facades\AccessCenter;
 use Zarbinco\AccessCenter\Support\Assets;
+use Zarbinco\AccessCenter\Support\Ui;
 
 /**
  * The Access Center page: <livewire:access-center::page />.
@@ -177,6 +178,7 @@ final class Page extends Component
             'rtl' => AccessCenter::isRtl(app()->getLocale()),
             'theme' => $this->theme(),
             'font' => AccessCenter::font(),
+            'ui' => app(Ui::class),
             'assets' => app(Assets::class),
             'client' => $this->client($snapshot, $readOnly),
         ]);

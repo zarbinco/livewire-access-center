@@ -67,6 +67,37 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | UI kit
+    |--------------------------------------------------------------------------
+    |
+    | How the page's controls (buttons, fields, switches, badges, tabs) are
+    | drawn. The layout always comes from the package's own CSS.
+    |
+    | - 'native': the package's own CSS. Needs nothing from your build.
+    | - 'mary': daisyUI 5 classes, the ones maryUI's components render, so
+    |   the controls take your daisyUI theme.
+    | - 'tailwind': Tailwind CSS v4 utilities, for apps without daisyUI, such
+    |   as the Laravel starter kits with Flux.
+    |
+    | 'mary' and 'tailwind' are compiled by your app's Tailwind CSS v4 build.
+    | Add these lines to the stylesheet that loads Tailwind, with paths
+    | relative to it (php artisan access-center:install does it for you), and
+    | show the page in your own layout:
+    |
+    |     @source '../../vendor/zarbinco/livewire-access-center/resources/views';
+    |     @source '../../vendor/zarbinco/livewire-access-center/resources/ui';
+    |
+    | 'ui_classes' replaces the classes of an element, by its name in
+    | resources/ui/<kit>.php, such as 'button button-primary' => 'btn btn-accent'.
+    |
+    */
+
+    'ui' => 'native',
+
+    'ui_classes' => [],
+
+    /*
+    |--------------------------------------------------------------------------
     | Features
     |--------------------------------------------------------------------------
     |

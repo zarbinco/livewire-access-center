@@ -35,8 +35,8 @@
     --ac-border: var(--color-base-300, var(--ac-fallback-border));
     --ac-text: var(--color-base-content, var(--ac-fallback-text));
     --ac-muted: color-mix(in oklab, var(--ac-text) 68%, transparent);
-    --ac-primary: var(--color-primary, var(--ac-fallback-primary));
-    --ac-primary-text: var(--color-primary-content, var(--ac-fallback-primary-text));
+    --ac-primary: var(--color-primary, var(--color-accent, var(--ac-fallback-primary)));
+    --ac-primary-text: var(--color-primary-content, var(--color-accent-foreground, var(--ac-fallback-primary-text)));
     --ac-warning: var(--color-warning, var(--ac-fallback-warning));
     --ac-success: var(--color-success, var(--ac-fallback-success));
     --ac-danger: var(--color-error, var(--ac-fallback-danger));
@@ -67,6 +67,13 @@
 .ac *::before,
 .ac *::after {
     box-sizing: border-box;
+}
+
+/* The tailwind UI kit: Tailwind's zinc greys. Dark ones follow below. */
+.ac[data-ac-ui="tailwind"] {
+    --ac-light-surface: #fafafa;
+    --ac-light-border: #e4e4e7;
+    --ac-light-text: #18181b;
 }
 
 /* Fallback palette, dark: forced, following a `dark` class on a parent such
@@ -102,6 +109,24 @@
     }
 }
 
+/* The tailwind UI kit in the dark: zinc greys. */
+.ac[data-ac-ui="tailwind"][data-ac-theme="dark"],
+.dark .ac[data-ac-ui="tailwind"][data-ac-theme="class"] {
+    --ac-fallback-bg: #18181b;
+    --ac-fallback-surface: #27272a;
+    --ac-fallback-border: #3f3f46;
+    --ac-fallback-text: #fafafa;
+}
+
+@media (prefers-color-scheme: dark) {
+    .ac[data-ac-ui="tailwind"][data-ac-theme="auto"] {
+        --ac-fallback-bg: #18181b;
+        --ac-fallback-surface: #27272a;
+        --ac-fallback-border: #3f3f46;
+        --ac-fallback-text: #fafafa;
+    }
+}
+
 /* Header */
 
 .ac-header {
@@ -125,7 +150,7 @@
     color: var(--ac-muted);
 }
 
-.ac-badge {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-badge {
     display: inline-flex;
     align-items: center;
     margin: 0;
@@ -139,7 +164,7 @@
     white-space: nowrap;
 }
 
-.ac-notice {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-notice {
     margin: 0;
     padding: 0.75rem 1rem;
     border: 1px solid var(--ac-border);
@@ -157,7 +182,7 @@
     margin: 0;
 }
 
-.ac-stat {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-stat {
     padding: 0.875rem 1rem;
     border: 1px solid var(--ac-border);
     border-radius: var(--ac-radius);
@@ -179,6 +204,10 @@
 /* View tabs */
 
 .ac-tabs {
+    align-self: flex-start;
+}
+
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-tabs {
     display: inline-flex;
     flex-wrap: wrap;
     align-self: flex-start;
@@ -189,7 +218,7 @@
     background: var(--ac-surface);
 }
 
-.ac-tab {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-tab {
     min-block-size: 2.25rem;
     padding: 0.375rem 1rem;
     border: 0;
@@ -202,17 +231,17 @@
     transition: background-color 120ms ease, color 120ms ease;
 }
 
-.ac-tab:hover {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-tab:hover {
     color: var(--ac-text);
 }
 
-.ac-tab[aria-selected="true"] {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-tab[aria-selected="true"] {
     background: var(--ac-bg);
     color: var(--ac-text);
     box-shadow: 0 1px 2px color-mix(in oklab, var(--ac-text) 14%, transparent);
 }
 
-.ac-tab:focus-visible {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-tab:focus-visible {
     outline: none;
     box-shadow: var(--ac-focus-ring);
 }
@@ -276,7 +305,7 @@
     block-size: 1.125rem;
 }
 
-.ac-tag {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-tag {
     display: inline-flex;
     align-items: center;
     padding: 0 0.4375rem;
@@ -287,7 +316,7 @@
     white-space: nowrap;
 }
 
-.ac-tag-sensitive {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-tag-sensitive {
     background: color-mix(in oklab, var(--ac-warning) 14%, var(--ac-bg));
     color: color-mix(in oklab, var(--ac-warning) 70%, var(--ac-text));
 }
@@ -518,7 +547,7 @@
 
 /* Buttons and fields */
 
-.ac-button {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -537,40 +566,40 @@
     transition: background-color 120ms ease, border-color 120ms ease;
 }
 
-.ac-button:hover:not(:disabled) {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-button:hover:not(:disabled) {
     background: var(--ac-surface);
 }
 
-.ac-button:disabled {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-button:disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }
 
-.ac-button-primary {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-button-primary {
     border-color: var(--ac-primary);
     background: var(--ac-primary);
     color: var(--ac-primary-text);
 }
 
-.ac-button-primary:hover:not(:disabled) {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-button-primary:hover:not(:disabled) {
     background: color-mix(in oklab, var(--ac-primary) 88%, var(--ac-text));
 }
 
-.ac-button-danger {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-button-danger {
     border-color: color-mix(in oklab, var(--ac-danger) 45%, var(--ac-border));
     color: color-mix(in oklab, var(--ac-danger) 85%, var(--ac-text));
 }
 
-.ac-button-danger:hover:not(:disabled) {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-button-danger:hover:not(:disabled) {
     background: color-mix(in oklab, var(--ac-danger) 10%, var(--ac-bg));
 }
 
-.ac-button-icon {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-button-icon {
     font-size: 1.125rem;
     line-height: 1;
 }
 
-.ac-icon-button {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-icon-button {
     display: inline-grid;
     flex: none;
     place-items: center;
@@ -584,7 +613,7 @@
     cursor: pointer;
 }
 
-.ac-icon-button:hover {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-icon-button:hover {
     background: var(--ac-surface);
     color: var(--ac-text);
 }
@@ -594,7 +623,7 @@
     block-size: 1.25rem;
 }
 
-.ac-link-button {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-link-button {
     padding: 0;
     border: 0;
     background: none;
@@ -642,6 +671,10 @@
 
 .ac-input {
     inline-size: 100%;
+}
+
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-input {
+    inline-size: 100%;
     min-block-size: 2.375rem;
     padding: 0.4375rem 0.75rem;
     border: 1px solid var(--ac-border);
@@ -651,15 +684,15 @@
     font: inherit;
 }
 
-textarea.ac-input {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) textarea.ac-input {
     resize: vertical;
 }
 
-.ac-input::placeholder {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-input::placeholder {
     color: color-mix(in oklab, var(--ac-text) 45%, transparent);
 }
 
-.ac-input[aria-invalid="true"] {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-input[aria-invalid="true"] {
     border-color: var(--ac-danger);
 }
 
@@ -688,23 +721,23 @@ textarea.ac-input {
     font-size: 0.875rem;
 }
 
-.ac-tag-kind {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-tag-kind {
     background: var(--ac-surface);
     color: var(--ac-muted);
 }
 
-.ac-tag-kind[data-kind="super"] {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-tag-kind[data-kind="super"] {
     background: color-mix(in oklab, var(--ac-role, var(--ac-primary)) 14%, var(--ac-bg));
     color: color-mix(in oklab, var(--ac-role, var(--ac-primary)) 65%, var(--ac-text));
 }
 
-.ac-tag-new {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-tag-new {
     background: color-mix(in oklab, var(--ac-success) 14%, var(--ac-bg));
     color: color-mix(in oklab, var(--ac-success) 70%, var(--ac-text));
 }
 
 /* A switch drawn on a native checkbox. */
-.ac-switch {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-switch {
     position: relative;
     flex: none;
     inline-size: 2.25rem;
@@ -717,7 +750,7 @@ textarea.ac-input {
     transition: background-color 120ms ease;
 }
 
-.ac-switch::before {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-switch::before {
     content: "";
     position: absolute;
     inset-block-start: 0.125rem;
@@ -730,29 +763,29 @@ textarea.ac-input {
     transition: transform 120ms ease;
 }
 
-.ac-switch:checked {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-switch:checked {
     background: var(--ac-role, var(--ac-primary));
 }
 
-.ac-switch:checked::before {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-switch:checked::before {
     transform: translateX(1rem);
 }
 
-[dir="rtl"] .ac-switch:checked::before {
+:where(.ac:not([data-ac-ui])[dir="rtl"], .ac[data-ac-ui="native"][dir="rtl"]) .ac-switch:checked::before {
     transform: translateX(-1rem);
 }
 
-.ac-switch:disabled {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-switch:disabled {
     opacity: 0.55;
     cursor: not-allowed;
 }
 
 @media (forced-colors: active) {
-    .ac-switch {
+    :where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-switch {
         border: 1px solid CanvasText;
     }
 
-    .ac-switch:checked {
+    :where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-switch:checked {
         background: Highlight;
     }
 }
@@ -974,7 +1007,7 @@ textarea.ac-input {
     font-weight: 650;
 }
 
-.ac-count {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-count {
     color: var(--ac-muted);
     font-size: 0.8125rem;
     font-weight: 400;
@@ -1261,6 +1294,9 @@ textarea.ac-input {
 
 .ac-dialog {
     inline-size: min(28rem, calc(100% - 2rem));
+    /* Centred like the browser does it, also after a CSS reset such as
+       Tailwind's, which sets every margin to 0. */
+    margin: auto;
     padding: 0;
     border: 1px solid var(--ac-border);
     border-radius: var(--ac-radius);
@@ -1401,7 +1437,7 @@ textarea.ac-input {
     font-size: 0.8125rem;
 }
 
-.ac-alert {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-alert {
     display: grid;
     gap: 0.5rem;
     margin: 0;
@@ -1422,12 +1458,12 @@ textarea.ac-input {
     padding-inline-start: 1.25rem;
 }
 
-.ac-alert-warning {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-alert-warning {
     border-color: color-mix(in oklab, var(--ac-warning) 45%, var(--ac-border));
     background: color-mix(in oklab, var(--ac-warning) 9%, var(--ac-bg));
 }
 
-.ac-alert-error {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-alert-error {
     border-color: color-mix(in oklab, var(--ac-danger) 45%, var(--ac-border));
     background: color-mix(in oklab, var(--ac-danger) 8%, var(--ac-bg));
 }
@@ -1508,6 +1544,7 @@ textarea.ac-input {
 
 .ac-search svg {
     position: absolute;
+    z-index: 1;
     inset-block-start: 50%;
     inset-inline-start: 0.75rem;
     inline-size: 1rem;
@@ -1584,11 +1621,16 @@ textarea.ac-input {
 }
 
 .ac-chip {
+    max-inline-size: 12rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-chip {
     display: inline-flex;
     align-items: center;
-    max-inline-size: 12rem;
     padding: 0.125rem 0.625rem;
-    overflow: hidden;
     border-radius: 999px;
     background: color-mix(in oklab, var(--ac-role, var(--ac-primary)) 14%, var(--ac-bg));
     color: color-mix(in oklab, var(--ac-role, var(--ac-primary)) 70%, var(--ac-text));
@@ -1598,12 +1640,12 @@ textarea.ac-input {
     white-space: nowrap;
 }
 
-.ac-chip[data-state="add"] {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-chip[data-state="add"] {
     outline: 2px dashed var(--ac-success);
     outline-offset: -2px;
 }
 
-.ac-chip-plain {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-chip-plain {
     background: var(--ac-surface);
     color: var(--ac-muted);
 }
@@ -1636,7 +1678,7 @@ textarea.ac-input {
     background: var(--ac-success);
 }
 
-.ac-tag-online {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-tag-online {
     background: color-mix(in oklab, var(--ac-success) 14%, var(--ac-bg));
     color: color-mix(in oklab, var(--ac-success) 70%, var(--ac-text));
 }
@@ -1698,8 +1740,11 @@ textarea.ac-input {
 
 .ac-button-small {
     justify-self: start;
-    min-block-size: 2rem;
     margin-block-start: 0.5rem;
+}
+
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-button-small {
+    min-block-size: 2rem;
     padding: 0.25rem 0.75rem;
     font-size: 0.875rem;
 }
@@ -2036,7 +2081,7 @@ textarea.ac-input {
     block-size: 1rem;
 }
 
-.ac-kbd {
+:where(.ac:not([data-ac-ui]), .ac[data-ac-ui="native"]) .ac-kbd {
     padding: 0.0625rem 0.375rem;
     border: 1px solid var(--ac-border);
     border-radius: 0.3125rem;
