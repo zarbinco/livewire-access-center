@@ -1,0 +1,43 @@
+name: Assets
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  assets:
+    name: JS tests and built files
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v6
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run the JS tests
+        run: npm test
+
+      - name: Check that resources/dist matches the sources
+        run: |
+          npm run build
+          git diff --exit-code -- resources/dist || {
+            echo "::error::resources/dist is out of date. Run npm run build and commit the result."
+            exit 1
+          }
