@@ -4,6 +4,7 @@
     data-ac-theme="{{ $theme }}"
     dir="{{ $rtl ? 'rtl' : 'ltr' }}"
     x-data="accessCenter"
+    x-on:keydown.window="onKeydown($event)"
 >
     @assets
         <link rel="stylesheet" href="{{ $assets->url('access-center.css') }}">
@@ -62,4 +63,13 @@
             @endif
         </section>
     @endif
+
+    {{-- Drawn by the page's script; Livewire leaves it alone. --}}
+    <div class="ac-overlays" wire:ignore>
+        @unless ($readOnly)
+            @include('access-center::livewire.partials.changes-bar')
+            @include('access-center::livewire.partials.new-role')
+        @endunless
+        @include('access-center::livewire.partials.role-sheet')
+    </div>
 </div>

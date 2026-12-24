@@ -3,10 +3,17 @@
  * ships with Livewire. Built to resources/dist/access-center.js.
  */
 
-import { autoColor, cellState, clone, findById, initial, membersOf, permissionGroups, unmetRequirements } from './lib/model.js';
+import { countChanges, describeChanges, isNewRole } from './lib/changes.js';
+import { autoColor, cellState, clone, findById, initial, membersOf, permissionGroups, sameId, unmetRequirements } from './lib/model.js';
 import { createText } from './lib/text.js';
 
 const TAB_KEYS = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+
+const HISTORY_LIMIT = 100;
+
+const COLOR = /^#[0-9a-f]{6}$/;
+
+const NAME_LENGTH = 255;
 
 const EMPTY_SNAPSHOT = { guard: '', roles: [], permissions: [], people: [], sessions_supported: false, fingerprint: '', actor: null };
 
@@ -75,6 +82,18 @@ export function accessCenter() {
         draft: clone(EMPTY_SNAPSHOT),
         text: createText({}, 'en'),
 
+        /** Earlier drafts, as JSON, for undo. */
+        history: [],
+        coalescing: null,
+        nextKey: 1,
+
+        /** Id of the role open in the panel. */
+        selected: null,
+        confirmingDelete: false,
+        returnFocus: null,
+        activeCell: [0, 0],
+        newRole: { name: '', label: '', from: '', errors: {} },
+
         init() {
             const source = this.$root?.querySelector?.('script[data-ac-config]');
 
@@ -100,6 +119,12 @@ export function accessCenter() {
         load(snapshot) {
             this.base = clone({ ...EMPTY_SNAPSHOT, ...snapshot });
             this.draft = clone(this.base);
+            this.history = [];
+            this.coalescing = null;
+
+            if (this.selected !== null && !this.findRole(this.selected)) {
+                this.selected = null;
+            }
         },
 
         t(key, replacements = {}) {
@@ -168,7 +193,372 @@ export function accessCenter() {
             return role.kind === 'super' ? this.t('every_permission') : this.tc('permissions', role.permissions.length);
         },
 
+        iconLabel(name) {
+            return String(name).replaceAll('-', ' ');
+        },
+
+        /* What the viewer may do */
+
+        /**
+         * Whether an action is turned on and the viewer may take it. The
+         * server checks again, with the subject, when the change is applied.
+         */
+        allowed(action) {
+            return !this.config.readOnly && this.config.features[action] === true && this.config.can[action] === true;
+        },
+
+        get canCreateRole() {
+            return this.allowed('roles.create');
+        },
+
+        canToggle(role) {
+            return Boolean(role) && role.kind !== 'super' && this.allowed('roles.permissions');
+        },
+
+        canRename(role) {
+            return Boolean(role) && role.kind === 'custom' && this.allowed(isNewRole(role) ? 'roles.create' : 'roles.update');
+        },
+
+        canEditDetails(role) {
+            return Boolean(role) && this.allowed(isNewRole(role) ? 'roles.create' : 'roles.update');
+        },
+
+        canEditAppearance(role) {
+            return Boolean(role) && this.allowed('roles.appearance');
+        },
+
+        canDelete(role) {
+            return Boolean(role) && role.kind === 'custom' && (isNewRole(role) || this.allowed('roles.delete'));
+        },
+
+        /* Staged changes */
+
+        get changes() {
+            return describeChanges(this.base, this.draft);
+        },
+
+        get changeCount() {
+            return countChanges(this.changes);
+        },
+
+        get canUndo() {
+            return this.history.length > 0;
+        },
+
+        /**
+         * Change the draft and remember the step for undo. Changes with the
+         * same coalesce key in a row, such as dragging the colour picker,
+         * are one step.
+         */
+        mutate(change, coalesce = null) {
+            if (coalesce === null || coalesce !== this.coalescing) {
+                this.history.push(JSON.stringify(this.draft));
+
+                if (this.history.length > HISTORY_LIMIT) {
+                    this.history.shift();
+                }
+            }
+
+            this.coalescing = coalesce;
+            change();
+        },
+
+        undo() {
+            const previous = this.history.pop();
+
+            if (previous === undefined) {
+                return;
+            }
+
+            this.draft = JSON.parse(previous);
+            this.coalescing = null;
+            this.keepSelection();
+        },
+
+        /** Drop every staged change; undo brings them back. */
+        discard() {
+            if (!this.changeCount) {
+                return;
+            }
+
+            this.mutate(() => {
+                this.draft = clone(this.base);
+            });
+            this.coalescing = null;
+            this.keepSelection();
+        },
+
+        keepSelection() {
+            if (this.selected !== null && !this.findRole(this.selected)) {
+                this.selected = null;
+            }
+
+            this.confirmingDelete = false;
+        },
+
+        toggle(roleId, name) {
+            const role = this.findRole(roleId);
+
+            if (!this.canToggle(role) || !this.findPermission(name)) {
+                return;
+            }
+
+            this.mutate(() => {
+                role.permissions = role.permissions.includes(name)
+                    ? role.permissions.filter((held) => held !== name)
+                    : [...role.permissions, name];
+            });
+        },
+
+        /** Give the role the first choice of each requirement it lacks. */
+        fixUnmet(roleId, name) {
+            const role = this.findRole(roleId);
+            const missing = this.unmet(role, this.findPermission(name)).map((group) => group[0]);
+
+            if (!this.canToggle(role) || !missing.length) {
+                return;
+            }
+
+            this.mutate(() => {
+                role.permissions = [...new Set([...role.permissions, ...missing])];
+            });
+        },
+
+        /**
+         * Why a role name cannot be used, or null when it can.
+         */
+        nameError(value, roleId = null) {
+            const name = String(value ?? '').trim();
+            const folded = name.toLocaleLowerCase();
+
+            if (name === '') {
+                return this.t('errors.name_required');
+            }
+
+            if ([...name].length > NAME_LENGTH) {
+                return this.t('errors.name_long', { max: NAME_LENGTH });
+            }
+
+            if (this.config.reserved.some((reserved) => reserved.toLocaleLowerCase() === folded)) {
+                return this.t('errors.name_reserved');
+            }
+
+            if (this.draft.roles.some((role) => !sameId(role.id, roleId) && role.name.toLocaleLowerCase() === folded)) {
+                return this.t('errors.name_taken');
+            }
+
+            return null;
+        },
+
+        rename(roleId, value) {
+            const role = this.findRole(roleId);
+            const name = String(value ?? '').trim();
+
+            if (!this.canRename(role) || name === role.name || this.nameError(name, roleId)) {
+                return false;
+            }
+
+            this.mutate(() => {
+                // A label that repeats the name follows it.
+                if (role.label === role.name) {
+                    role.label = name;
+                }
+
+                role.name = name;
+            });
+
+            return true;
+        },
+
+        /** An empty label shows the name. */
+        setLabel(roleId, value) {
+            const role = this.findRole(roleId);
+            const label = String(value ?? '').trim().slice(0, NAME_LENGTH) || role?.name;
+
+            if (!this.canEditDetails(role) || label === role.label) {
+                return;
+            }
+
+            this.mutate(() => {
+                role.label = label;
+            });
+        },
+
+        setDescription(roleId, value) {
+            const role = this.findRole(roleId);
+            const description = String(value ?? '').trim().slice(0, 2000) || null;
+
+            if (!this.canEditDetails(role) || description === role.description) {
+                return;
+            }
+
+            this.mutate(() => {
+                role.description = description;
+            });
+        },
+
+        /** A hex colour, or null for the automatic one. */
+        setColor(roleId, value) {
+            const role = this.findRole(roleId);
+            const color = value === null ? null : String(value).trim().toLowerCase();
+
+            if (!this.canEditAppearance(role) || (color !== null && !COLOR.test(color)) || color === role.color) {
+                return;
+            }
+
+            this.mutate(() => {
+                role.color = color;
+            }, `color:${roleId}`);
+        },
+
+        /** An icon name, or null for the first letter. */
+        setIcon(roleId, icon) {
+            const role = this.findRole(roleId);
+
+            if (!this.canEditAppearance(role) || (icon !== null && !this.config.icons[icon]) || icon === role.icon) {
+                return;
+            }
+
+            this.mutate(() => {
+                role.icon = icon;
+            });
+        },
+
+        deleteRole(roleId) {
+            const role = this.findRole(roleId);
+
+            if (!this.canDelete(role)) {
+                return;
+            }
+
+            this.mutate(() => {
+                this.draft.roles = this.draft.roles.filter((candidate) => !sameId(candidate.id, roleId));
+
+                for (const person of this.draft.people) {
+                    person.roles = person.roles.filter((id) => !sameId(id, roleId));
+                }
+            });
+
+            this.close();
+        },
+
+        /* New role */
+
+        openNewRole(fromId = '') {
+            if (!this.canCreateRole) {
+                return;
+            }
+
+            this.newRole = { name: '', label: '', from: fromId === '' ? '' : String(fromId), errors: {} };
+            this.$refs.newRoleDialog?.showModal();
+            this.$nextTick(() => this.$refs.newRoleName?.focus());
+        },
+
+        /** Roles whose permissions a new role can start with. */
+        get startingRoles() {
+            return this.draft.roles.filter((role) => role.kind !== 'super');
+        },
+
+        createRole() {
+            const name = this.newRole.name.trim();
+            const error = this.nameError(name);
+
+            this.newRole.errors = error ? { name: error } : {};
+
+            if (error || !this.canCreateRole) {
+                return false;
+            }
+
+            const source = this.newRole.from === '' ? null : this.findRole(this.newRole.from);
+            const key = `new-${this.nextKey++}`;
+            const role = {
+                id: key,
+                key,
+                name,
+                label: this.newRole.label.trim().slice(0, NAME_LENGTH) || name,
+                description: null,
+                color: null,
+                icon: null,
+                kind: 'custom',
+                permissions: source && this.allowed('roles.permissions') ? [...source.permissions] : [],
+                members: [],
+            };
+
+            this.mutate(() => {
+                this.draft.roles.push(role);
+            });
+            this.$refs.newRoleDialog?.close();
+            this.select(key);
+
+            return true;
+        },
+
+        /* Role panel */
+
+        get selectedRole() {
+            return this.selected === null ? null : this.findRole(this.selected);
+        },
+
+        /**
+         * Open a role in the panel; opening the open role closes it.
+         */
+        select(roleId) {
+            if (this.selected !== null && sameId(this.selected, roleId)) {
+                this.close();
+
+                return;
+            }
+
+            const active = globalThis.document?.activeElement;
+
+            if (active && !active.closest?.('.ac-sheet')) {
+                this.returnFocus = active;
+            }
+
+            this.selected = roleId;
+            this.confirmingDelete = false;
+            this.coalescing = null;
+            this.$nextTick?.(() => this.$root?.querySelector?.('[data-ac-sheet-close]')?.focus({ preventScroll: true }));
+        },
+
+        close() {
+            this.selected = null;
+            this.confirmingDelete = false;
+
+            const origin = this.returnFocus;
+            this.returnFocus = null;
+
+            if (origin?.isConnected) {
+                origin.focus({ preventScroll: true });
+            }
+        },
+
+        /**
+         * Page-wide keys: Ctrl or Cmd + Z undoes, Escape closes the panel.
+         *
+         * @param {KeyboardEvent} event
+         */
+        onKeydown(event) {
+            if (event.defaultPrevented || event.target?.closest?.('dialog[open]')) {
+                return;
+            }
+
+            const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName ?? '') || event.target?.isContentEditable;
+
+            if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z' && !typing && this.canUndo) {
+                event.preventDefault();
+                this.undo();
+            } else if (event.key === 'Escape' && this.selected !== null) {
+                event.preventDefault();
+                this.close();
+            }
+        },
+
         /* Matrix */
+
+        isActiveCell(row, column) {
+            return this.activeCell[0] === row && this.activeCell[1] === column;
+        },
 
         cellState(role, permission) {
             return cellState(role, this.findRole(role.id, this.base), permission);

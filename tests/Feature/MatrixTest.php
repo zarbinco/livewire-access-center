@@ -108,3 +108,27 @@ it('draws the matrix in the matrix view only', function (): void {
         ->set('view', 'people')
         ->assertDontSeeHtml('class="ac-matrix"');
 });
+
+it('offers staged changes and a new role dialog only to people who manage', function (): void {
+    Livewire::actingAs(samplePerson('admin@example.com'))
+        ->test(Page::class)
+        ->assertSeeHtml('class="ac-changes"')
+        ->assertSeeHtml('x-ref="newRoleDialog"')
+        ->assertSeeHtml('id="ac-role-sheet"');
+
+    Gate::define('access-center.view', fn (User $user): bool => $user->hasRole(['super-admin', 'support']));
+
+    Livewire::actingAs(samplePerson('support@example.com'))
+        ->test(Page::class)
+        ->assertDontSeeHtml('class="ac-changes"')
+        ->assertDontSeeHtml('x-ref="newRoleDialog"')
+        ->assertSeeHtml('id="ac-role-sheet"');
+});
+
+it('keeps the drawn parts away from Livewire updates', function (): void {
+    Livewire::actingAs(samplePerson('admin@example.com'))
+        ->test(Page::class)
+        ->set('view', 'matrix')
+        ->assertSeeHtml('<div class="ac-matrix-wrap" wire:ignore>')
+        ->assertSeeHtml('<div class="ac-overlays" wire:ignore>');
+});

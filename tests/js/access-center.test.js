@@ -177,3 +177,205 @@ test('the matrix key handler focuses the next cell', () => {
     assert.equal(prevented, true);
     assert.deepEqual(focused, ['[data-ac-cell][data-row="2"][data-column="1"]']);
 });
+
+function editor(overrides = {}) {
+    const page = accessCenter();
+    const features = Object.fromEntries(['roles.create', 'roles.update', 'roles.delete', 'roles.permissions', 'roles.appearance'].map((key) => [key, true]));
+
+    page.configure({
+        snapshot,
+        locale: 'en',
+        copy: {
+            ...copy,
+            errors: { name_required: 'required', name_long: 'long :max', name_reserved: 'reserved', name_taken: 'taken' },
+            changes: { count: { one: ':count change', other: ':count changes' } },
+        },
+        colors: ['#123456'],
+        icons: { key: '<svg>key</svg>', star: '<svg>star</svg>' },
+        features,
+        can: { ...features },
+        readOnly: false,
+        reserved: ['super-admin'],
+        ...overrides,
+    });
+    page.$nextTick = (callback) => callback();
+    page.$refs = {};
+
+    return page;
+}
+
+test('toggles permissions of roles, never of super roles', () => {
+    const page = editor();
+
+    page.toggle(2, 'posts.update');
+    page.toggle(2, 'posts.view');
+    page.toggle(1, 'posts.view');
+    page.toggle(2, 'not.a.permission');
+
+    assert.deepEqual(page.findRole(2).permissions, ['posts.publish', 'posts.update']);
+    assert.deepEqual(page.findRole(1).permissions, []);
+    assert.equal(page.changeCount, 2);
+});
+
+test('only offers what the features and abilities allow', () => {
+    const readOnly = editor({ readOnly: true });
+    const noPermissions = editor({ can: { 'roles.permissions': false, 'roles.create': true } });
+    const featureOff = editor({ features: { 'roles.create': false }, can: { 'roles.create': true } });
+
+    readOnly.toggle(2, 'posts.update');
+    noPermissions.toggle(2, 'posts.update');
+
+    assert.deepEqual(readOnly.findRole(2).permissions, ['posts.view', 'posts.publish']);
+    assert.deepEqual(noPermissions.findRole(2).permissions, ['posts.view', 'posts.publish']);
+    assert.equal(featureOff.canCreateRole, false);
+    assert.equal(readOnly.canDelete(readOnly.findRole(2)), false);
+    assert.equal(editor().canRename(editor().findRole(1)), false, 'super roles keep their name');
+});
+
+test('undo steps back one change at a time, and discard can be undone', () => {
+    const page = editor();
+
+    page.toggle(2, 'posts.update');
+    page.setColor(2, '#abcdef');
+    page.undo();
+
+    assert.equal(page.findRole(2).color, null);
+    assert.ok(page.findRole(2).permissions.includes('posts.update'));
+
+    page.discard();
+    assert.equal(page.changeCount, 0);
+
+    page.undo();
+    assert.equal(page.changeCount, 1);
+});
+
+test('dragging the colour picker is one undo step', () => {
+    const page = editor();
+
+    page.setColor(2, '#111111');
+    page.setColor(2, '#222222');
+    page.setColor(2, '#333333');
+    page.setColor(2, 'red');
+
+    assert.equal(page.findRole(2).color, '#333333');
+    assert.equal(page.history.length, 1);
+
+    page.undo();
+    assert.equal(page.findRole(2).color, null);
+});
+
+test('fixes unmet requirements with the first choice', () => {
+    const page = editor();
+
+    page.fixUnmet(2, 'posts.publish');
+
+    assert.deepEqual(page.findRole(2).permissions, ['posts.view', 'posts.publish', 'posts.update']);
+    assert.deepEqual(page.unmet(page.findRole(2), page.findPermission('posts.publish')), []);
+});
+
+test('checks role names', () => {
+    const page = editor();
+
+    assert.equal(page.nameError('  '), 'required');
+    assert.equal(page.nameError('x'.repeat(256)), 'long 255');
+    assert.equal(page.nameError('Super-Admin'), 'reserved');
+    assert.equal(page.nameError('EDITOR'), 'taken');
+    assert.equal(page.nameError('editor', 2), null, 'a role keeps its own name');
+    assert.equal(page.nameError('author'), null);
+});
+
+test('renames a role, and a label that repeated the name follows it', () => {
+    const page = editor();
+    const archived = page.findRole(3);
+    archived.label = 'archived';
+    archived.name = 'archived';
+
+    assert.equal(page.rename(3, ' old-posts '), true);
+    assert.equal(archived.name, 'old-posts');
+    assert.equal(archived.label, 'old-posts');
+    assert.equal(page.rename(2, 'old-posts'), false);
+    assert.equal(page.rename(1, 'boss'), false);
+});
+
+test('sets labels, descriptions and icons', () => {
+    const page = editor();
+
+    page.setLabel(2, '  Chief editor ');
+    page.setDescription(2, ' Leads the team ');
+    page.setIcon(2, 'star');
+    page.setIcon(2, 'unknown');
+
+    assert.equal(page.findRole(2).label, 'Chief editor');
+    assert.equal(page.findRole(2).description, 'Leads the team');
+    assert.equal(page.findRole(2).icon, 'star');
+
+    page.setLabel(2, '');
+    page.setIcon(2, null);
+    assert.equal(page.findRole(2).label, 'editor');
+    assert.equal(page.findRole(2).icon, null);
+});
+
+test('creates a role from the dialog, starting from another role', () => {
+    const page = editor();
+    const dialog = { closed: false, close() { this.closed = true; }, showModal() {} };
+    page.$refs = { newRoleDialog: dialog };
+
+    page.openNewRole();
+    page.newRole.name = 'editor';
+    assert.equal(page.createRole(), false);
+    assert.equal(page.newRole.errors.name, 'taken');
+
+    page.newRole = { name: 'moderator', label: '', from: '2', errors: {} };
+    assert.equal(page.createRole(), true);
+
+    const created = page.findRole('new-1');
+    assert.equal(dialog.closed, true);
+    assert.equal(created.label, 'moderator');
+    assert.deepEqual(created.permissions, ['posts.view', 'posts.publish']);
+    assert.equal(page.selected, 'new-1');
+    assert.equal(page.changes[0].type, 'role.created');
+});
+
+test('deletes custom roles and takes them from their people', () => {
+    const page = editor();
+
+    page.select(2);
+    page.deleteRole(2);
+    page.deleteRole(1);
+
+    assert.equal(page.findRole(2), null);
+    assert.ok(page.findRole(1));
+    assert.deepEqual(page.draft.people.map((person) => person.roles), [[1], [], []]);
+    assert.equal(page.selected, null);
+    assert.deepEqual(page.changes.map((change) => change.type), ['role.deleted']);
+});
+
+test('opening the open role closes it; undo closes a role that no longer exists', () => {
+    const page = editor();
+
+    page.select(2);
+    assert.equal(page.selectedRole.name, 'editor');
+    page.select('2');
+    assert.equal(page.selectedRole, null);
+
+    page.newRole = { name: 'temp', label: '', from: '', errors: {} };
+    page.createRole();
+    assert.equal(page.selected, 'new-1');
+    page.undo();
+    assert.equal(page.selected, null);
+});
+
+test('Ctrl Z undoes unless typing; Escape closes the panel', () => {
+    const page = editor();
+    const key = (key, extra = {}) => ({ key, ctrlKey: false, metaKey: false, shiftKey: false, defaultPrevented: false, target: { tagName: 'DIV', closest: () => null }, preventDefault() {}, ...extra });
+
+    page.toggle(2, 'posts.update');
+    page.onKeydown(key('z', { ctrlKey: true, target: { tagName: 'INPUT', closest: () => null } }));
+    assert.equal(page.changeCount, 1);
+    page.onKeydown(key('z', { metaKey: true }));
+    assert.equal(page.changeCount, 0);
+
+    page.select(2);
+    page.onKeydown(key('Escape'));
+    assert.equal(page.selected, null);
+});
