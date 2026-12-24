@@ -54,6 +54,7 @@ it('shows no contact details when no column is set', function (): void {
 });
 
 it('searches by name and contact', function (): void {
+    config(['access-center.people.mask_contact' => false]);
     samplePerson('admin@example.com');
 
     $byName = AccessCenter::peopleDirectory()->search('editor');
@@ -61,6 +62,16 @@ it('searches by name and contact', function (): void {
 
     expect(array_map(fn (Person $person): string => $person->name, $byName))->toBe(['Reza Editor'])
         ->and(array_map(fn (Person $person): string => $person->name, $byContact))->toBe(['Nora Newcomer']);
+});
+
+it('finds a masked contact only by the whole of it', function (): void {
+    samplePerson('admin@example.com');
+    $names = fn (string $term): array => array_map(fn (Person $person): string => $person->name, AccessCenter::peopleDirectory()->search($term));
+
+    expect($names('newcomer@'))->toBe([])
+        ->and($names('@example.com'))->toBe([])
+        ->and($names(' Newcomer@Example.com '))->toBe(['Nora Newcomer'])
+        ->and($names('newcomer'))->toBe(['Nora Newcomer'], 'the name still matches in part');
 });
 
 it('treats search wildcards as text and ignores short terms', function (): void {
@@ -73,6 +84,7 @@ it('treats search wildcards as text and ignores short terms', function (): void 
 });
 
 it('limits search results', function (): void {
+    config(['access-center.people.mask_contact' => false]);
     samplePerson('admin@example.com');
 
     expect(AccessCenter::peopleDirectory()->search('example', 2))->toHaveCount(2);

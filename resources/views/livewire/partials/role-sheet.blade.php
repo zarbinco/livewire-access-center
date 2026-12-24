@@ -128,17 +128,29 @@
                     <p class="ac-muted" x-show="!members(role).length">{{ __('access-center::messages.ui.sheet.no_people') }}</p>
                     <ul class="ac-people-list" x-show="members(role).length">
                         <template x-for="person in members(role)" :key="person.id">
-                            <li>
+                            <li class="ac-member">
                                 <button type="button" class="ac-person-row ac-person-open" x-on:click="selectPerson(person.id)">
                                     <span class="ac-avatar" aria-hidden="true" x-text="initial(person.name)"></span>
                                     <span class="ac-person-text">
                                         <span class="ac-person-name" dir="auto" x-text="person.name"></span>
                                         <span class="ac-person-contact" x-show="person.contact" x-text="person.contact"></span>
                                     </span>
+                                    <span class="ac-tag ac-tag-new" x-show="membershipState(person, role) === 'add'">{{ __('access-center::messages.ui.sheet.joining') }}</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    class="ac-icon-button"
+                                    x-show="canAssign(person, role)"
+                                    x-on:click="removeMember(role.id, person.id)"
+                                    :aria-label="t('sheet.remove_member', { name: person.name })"
+                                    :title="t('sheet.remove_member', { name: person.name })"
+                                >
+                                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
                                 </button>
                             </li>
                         </template>
                     </ul>
+                    <button type="button" class="ac-button ac-button-small" x-show="canFindPeople" x-on:click="openFinder(role.id)">{{ __('access-center::messages.ui.sheet.add_members') }}</button>
                 </section>
 
                 <details class="ac-disclosure" x-show="canEditAppearance(role)" :open="role.kind === 'super'">

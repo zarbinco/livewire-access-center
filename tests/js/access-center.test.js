@@ -798,3 +798,141 @@ test('only one panel is open at a time', () => {
     page.selectPerson(3);
     assert.equal(page.selectedPersonId, null, 'opening the open person closes it');
 });
+
+function finderPage(overrides = {}, server = []) {
+    const page = peopleEditor(overrides);
+    page.$refs = { finderDialog: dialog(), finderInput: { focus() {} } };
+    page.calls = [];
+    page.$wire = { searchPeople: async (term) => { page.calls.push(term); return typeof server === 'function' ? server(term) : server; } };
+
+    return page;
+}
+
+test('finds people who have access here and others on the server', async () => {
+    const page = finderPage({}, [
+        { id: 3, name: 'Ali', contact: null, avatar: null, url: null },
+        { id: 9, name: 'Nora', contact: 'n***@example.com', avatar: null, url: null },
+    ]);
+
+    page.openFinder();
+    assert.equal(page.$refs.finderDialog.open, true);
+
+    page.finder.term = ' a ';
+    await page.searchFinder();
+    assert.deepEqual(page.calls, [], 'one letter is not searched');
+    assert.deepEqual(page.finder.results, []);
+
+    page.finder.term = 'al';
+    await page.searchFinder();
+    assert.deepEqual(page.calls, ['al']);
+    assert.deepEqual(page.finder.results.map((person) => person.name), ['Ali', 'Nora'], 'people here first, each once');
+    assert.deepEqual(page.finderState(page.finder.results[1]), { known: false, member: false, block: null });
+});
+
+test('searches only the page when the viewer may not add someone new', async () => {
+    const page = finderPage({ can: { 'people.assign': true, 'people.add': false } }, [{ id: 9, name: 'Ali Other' }]);
+
+    page.openFinder(2);
+    page.finder.term = 'ali';
+    await page.searchFinder();
+
+    assert.deepEqual(page.calls, []);
+    assert.deepEqual(page.finder.results.map((person) => person.id), [3]);
+});
+
+test('ignores search answers that arrive after a newer search', async () => {
+    let release;
+    const page = finderPage({}, (term) => (term === 'slow' ? new Promise((resolve) => { release = () => resolve([{ id: 8, name: 'Slow' }]); }) : [{ id: 9, name: 'Fast' }]));
+
+    page.openFinder();
+    page.finder.term = 'slow';
+    const slow = page.searchFinder();
+    page.finder.term = 'fast';
+    await page.searchFinder();
+    release();
+    await slow;
+
+    assert.deepEqual(page.finder.results.map((person) => person.name), ['Fast']);
+});
+
+test('says so when the search fails', async () => {
+    const page = finderPage({}, () => { throw new Error('offline'); });
+
+    page.openFinder();
+    page.finder.term = 'reza';
+    await page.searchFinder();
+
+    assert.equal(page.finder.failed, true);
+    assert.deepEqual(page.finder.results.map((person) => person.name), ['Reza']);
+});
+
+test('adds someone new to the page and opens their panel; undo takes them out', () => {
+    const page = finderPage();
+
+    page.openFinder();
+    page.pickPerson({ id: 9, name: 'Nora', contact: 'n***@example.com', extra: 'ignored' });
+
+    assert.equal(page.$refs.finderDialog.open, false);
+    assert.deepEqual(page.findPerson(9), { id: 9, name: 'Nora', contact: 'n***@example.com', avatar: null, url: null, online: false, roles: [], permissions: [] });
+    assert.equal(page.selectedPerson.id, 9);
+    assert.equal(page.changeCount, 0, 'nothing changes until they get something');
+
+    page.toggleRole(9, 3);
+    assert.deepEqual(buildChangeSet(page.base, page.draft).people, [{ id: 9, add: [3] }]);
+
+    page.undo();
+    page.undo();
+    assert.equal(page.findPerson(9), null);
+    assert.equal(page.selectedPerson, null);
+});
+
+test('picking someone who has access opens their panel', () => {
+    const page = finderPage();
+
+    page.openFinder();
+    page.pickPerson({ id: 3, name: 'Ali' });
+
+    assert.equal(page.selectedPerson.id, 3);
+    assert.equal(page.history.length, 0);
+});
+
+test('adds people to a role from its panel in one step each', () => {
+    const page = finderPage();
+
+    page.select(3);
+    page.openFinder(3);
+    page.pickPerson({ id: 9, name: 'Nora' });
+    page.openFinder(3);
+    page.pickPerson({ id: 3, name: 'Ali' });
+
+    assert.equal(page.selectedRole.id, 3, 'the role stays open');
+    assert.deepEqual(page.members(page.findRole(3)).map((person) => person.id), [3, 9]);
+    assert.equal(page.history.length, 2);
+    assert.deepEqual(page.finderState({ id: 3 }), { known: true, member: true, block: null });
+
+    page.pickPerson({ id: 3, name: 'Ali' });
+    assert.equal(page.history.length, 2, 'a member is not added twice');
+
+    page.removeMember(3, 9);
+    assert.deepEqual(page.findPerson(9).roles, []);
+});
+
+test('the finder follows the role rules', () => {
+    const outsider = finderPage({ snapshot: { ...snapshot, actor: 2 } });
+    outsider.openFinder(1);
+    assert.equal(outsider.finderState({ id: 3, name: 'Ali' }).block, 'super_only');
+    outsider.pickPerson({ id: 3, name: 'Ali' });
+    assert.deepEqual(outsider.findPerson(3).roles, [2]);
+
+    const noAdd = finderPage({ can: { 'people.assign': true, 'people.add': false } });
+    noAdd.openFinder(3);
+    assert.equal(noAdd.finderState({ id: 9, name: 'Nora' }).block, 'not_allowed');
+    noAdd.openFinder();
+    assert.equal(noAdd.finderState({ id: 9, name: 'Nora' }).block, 'not_allowed');
+    noAdd.pickPerson({ id: 9, name: 'Nora' });
+    assert.equal(noAdd.findPerson(9), null);
+
+    const readOnly = finderPage({ readOnly: true });
+    readOnly.openFinder();
+    assert.equal(readOnly.$refs.finderDialog.open, false);
+});

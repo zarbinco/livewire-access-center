@@ -103,6 +103,8 @@ export function accessCenter() {
         selectedPersonId: null,
         peopleQuery: '',
         peopleRole: '',
+        /** The dialog that finds someone to add, to the page or to a role. */
+        finder: { role: null, term: '', results: [], searching: false, searched: '', failed: false, request: 0 },
         newPermission: { name: '', errors: {} },
         confirmingDelete: false,
         returnFocus: null,
@@ -890,6 +892,141 @@ export function accessCenter() {
             const count = this.effective(person).permissions.length;
 
             return roles.length || count ? this.tc('permissions', count) : this.t('person_sheet.no_access');
+        },
+
+        /* Add someone */
+
+        /** Whether the viewer may add anyone: someone new, or a holder to a role. */
+        get canFindPeople() {
+            return this.allowed('people.add') || this.allowed('people.assign');
+        },
+
+        /**
+         * Open the dialog that finds people. With a role, the person picked
+         * joins that role; without one, their panel opens.
+         */
+        openFinder(roleId = null) {
+            if (!this.canFindPeople || (roleId !== null && !this.findRole(roleId))) {
+                return;
+            }
+
+            this.finder = { role: roleId, term: '', results: [], searching: false, searched: '', failed: false, request: this.finder.request + 1 };
+            this.$refs.finderDialog?.showModal();
+            this.$nextTick(() => this.$refs.finderInput?.focus());
+        },
+
+        closeFinder() {
+            this.finder.request++;
+            this.$refs.finderDialog?.close();
+        },
+
+        get finderRole() {
+            return this.finder.role === null ? null : this.findRole(this.finder.role);
+        },
+
+        /**
+         * Search people who have access here, and everyone else on the
+         * server when the viewer may add someone new.
+         */
+        async searchFinder() {
+            const term = this.finder.term.trim();
+            const request = ++this.finder.request;
+
+            if ([...term].length < 2) {
+                this.finder = { ...this.finder, results: [], searching: false, searched: '', failed: false };
+
+                return;
+            }
+
+            const query = term.toLocaleLowerCase();
+            const local = this.draft.people.filter((person) => [person.name, person.contact]
+                .some((value) => String(value ?? '').toLocaleLowerCase().includes(query)));
+            let found = [];
+            let failed = false;
+
+            if (this.allowed('people.add') && this.$wire) {
+                this.finder.searching = true;
+
+                try {
+                    found = await this.$wire.searchPeople(term);
+                } catch {
+                    failed = true;
+                }
+
+                if (request !== this.finder.request) {
+                    return;
+                }
+            }
+
+            const results = [...local];
+
+            for (const person of Array.isArray(found) ? found : []) {
+                if (!results.some((known) => sameId(known.id, person.id))) {
+                    results.push(person);
+                }
+            }
+
+            this.finder = { ...this.finder, results: results.slice(0, 12), searching: false, searched: term, failed };
+        },
+
+        /** How a search result stands: who they are and whether they can be picked. */
+        finderState(result) {
+            const known = this.findPerson(result.id);
+            const person = known ?? { ...result, roles: [], permissions: [] };
+            const role = this.finderRole;
+
+            if (role) {
+                const member = person.roles.some((id) => sameId(id, role.id));
+
+                return { known: Boolean(known), member, block: member ? null : this.assignBlock(person, role) };
+            }
+
+            return { known: Boolean(known), member: false, block: known || this.allowed('people.add') ? null : 'not_allowed' };
+        },
+
+        /**
+         * Pick a search result: add them to the role, or open their panel,
+         * adding them to the page first when they have no access yet.
+         */
+        pickPerson(result) {
+            const state = this.finderState(result);
+
+            if (state.block || state.member) {
+                return;
+            }
+
+            const role = this.finderRole;
+            const id = result.id;
+
+            if (!state.known || role) {
+                this.mutate(() => {
+                    if (!state.known) {
+                        const { id: personId, name, contact = null, avatar = null, url = null } = result;
+                        this.draft.people.push({ id: personId, name, contact, avatar, url, online: false, roles: [], permissions: [] });
+                    }
+
+                    if (role) {
+                        const person = this.findPerson(id);
+                        person.roles = [...person.roles, role.id];
+                    }
+                });
+            }
+
+            this.closeFinder();
+
+            if (!role) {
+                this.selectPerson(id);
+            }
+        },
+
+        /** Take a role from one of its members, from the role's panel. */
+        removeMember(roleId, personId) {
+            const person = this.findPerson(personId);
+            const role = this.findRole(roleId);
+
+            if (person && role && person.roles.some((id) => sameId(id, roleId))) {
+                this.toggleRole(personId, roleId);
+            }
         },
 
         /* New role */

@@ -1689,6 +1689,56 @@ textarea.ac-input {
     }
 }
 
+.ac-button-small {
+    justify-self: start;
+    min-block-size: 2rem;
+    margin-block-start: 0.5rem;
+    padding: 0.25rem 0.75rem;
+    font-size: 0.875rem;
+}
+
+.ac-member {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.ac-member .ac-person-open {
+    flex: 1;
+    min-inline-size: 0;
+}
+
+.ac-person-open .ac-person-text {
+    flex: 1;
+    min-inline-size: 0;
+}
+
+.ac-person-open[aria-disabled="true"] {
+    cursor: default;
+    opacity: 0.75;
+}
+
+.ac-person-open[aria-disabled="true"]:hover {
+    background: transparent;
+}
+
+.ac-finder .ac-dialog-body {
+    inline-size: min(32rem, 100%);
+}
+
+.ac-finder-results {
+    min-block-size: 6rem;
+    max-block-size: min(22rem, 50vh);
+    overflow-y: auto;
+}
+
+.ac-finder-block {
+    max-inline-size: 12rem;
+    color: var(--ac-muted);
+    font-size: 0.8125rem;
+    text-align: end;
+}
+
 /* Narrow screens */
 
 @container (max-width: 40rem) {

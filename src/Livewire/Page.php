@@ -17,6 +17,7 @@ use Livewire\Component;
 use Throwable;
 use TypeError;
 use Zarbinco\AccessCenter\AccessCenter as AccessCenterService;
+use Zarbinco\AccessCenter\Data\Person;
 use Zarbinco\AccessCenter\Data\Snapshot;
 use Zarbinco\AccessCenter\Exceptions\FeatureDisabledException;
 use Zarbinco\AccessCenter\Exceptions\GuardrailException;
@@ -95,6 +96,25 @@ final class Page extends Component
         }
 
         return ['ok' => true, 'errors' => [], 'stale' => false, 'snapshot' => $this->snapshotFor(), 'created' => $result->createdRoles, 'redirect' => null];
+    }
+
+    /**
+     * People who match a search term, to give someone their first role or
+     * permission. Only for people who may add someone.
+     *
+     * @return list<array{id: int|string, name: string, contact: string|null, avatar: string|null, url: string|null}>
+     */
+    #[Renderless]
+    public function searchPeople(string $term): array
+    {
+        if (! AccessCenter::features()->enabled('people.add') || Gate::denies(AccessCenter::ability('manage'))) {
+            return [];
+        }
+
+        return array_map(
+            static fn (Person $person): array => $person->toArray(),
+            AccessCenter::peopleDirectory()->search(mb_substr($term, 0, 100), 8),
+        );
     }
 
     public function render(): View

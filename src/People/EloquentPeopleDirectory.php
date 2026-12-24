@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Zarbinco\AccessCenter\People;
 
 use Illuminate\Contracts\Config\Repository;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
 use Zarbinco\AccessCenter\AccessCenter;
@@ -67,12 +68,21 @@ final class EloquentPeopleDirectory implements PeopleDirectory
         $like = '%'.addcslashes($term, '\\%_').'%';
         $name = $this->nameColumn();
         $contact = $this->contactColumn();
+        $masked = $this->masked();
 
         return array_values($instance->newQuery()
-            ->where(static function ($query) use ($name, $contact, $like): void {
+            ->where(static function (Builder $query) use ($name, $contact, $like, $masked, $term): void {
                 $query->where($name, 'like', $like);
 
-                if ($contact !== null) {
+                if ($contact === null) {
+                    return;
+                }
+
+                // A masked contact is found only by the whole of it, so a
+                // search cannot spell it out one letter at a time.
+                if ($masked) {
+                    $query->orWhereIn($contact, array_values(array_unique([$term, mb_strtolower($term)])));
+                } else {
                     $query->orWhere($contact, 'like', $like);
                 }
             })
@@ -84,13 +94,18 @@ final class EloquentPeopleDirectory implements PeopleDirectory
             ->all());
     }
 
+    private function masked(): bool
+    {
+        return $this->config->get('access-center.people.mask_contact', true) !== false;
+    }
+
     private function person(Model $model): Person
     {
         $key = $model->getKey();
         $contact = $this->contactColumn() === null ? null : $model->getAttribute($this->contactColumn());
         $contact = is_string($contact) && $contact !== '' ? $contact : null;
 
-        if ($contact !== null && $this->config->get('access-center.people.mask_contact', true) !== false) {
+        if ($contact !== null && $this->masked()) {
             $contact = ContactMask::mask($contact);
         }
 

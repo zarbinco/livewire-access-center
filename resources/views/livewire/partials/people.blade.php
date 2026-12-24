@@ -17,6 +17,7 @@
                 </select>
             </label>
         </div>
+        <button type="button" class="ac-button ac-button-primary" x-show="allowed('people.add')" x-cloak x-on:click="openFinder()">{{ __('access-center::messages.ui.finder.button') }}</button>
     </div>
 
     <p class="ac-empty" x-show="!draft.people.length" x-cloak>{{ __('access-center::messages.ui.people_view.empty') }}</p>
