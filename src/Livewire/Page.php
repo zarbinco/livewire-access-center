@@ -173,6 +173,7 @@ final class Page extends Component
             'readOnly' => $readOnly,
             'stats' => $this->stats($snapshot),
             'findings' => AccessCenter::features()->enabled('findings'),
+            'palette' => AccessCenter::features()->enabled('command_palette'),
             'rtl' => AccessCenter::isRtl(app()->getLocale()),
             'theme' => $this->theme(),
             'assets' => app(Assets::class),
@@ -249,6 +250,7 @@ final class Page extends Component
             'colors' => is_array($colors) ? array_values(array_filter($colors, is_string(...))) : [],
             'reserved' => AccessCenter::protectedRoles(),
             'findings' => $this->findingsFor($snapshot),
+            'views' => array_map(static fn (string $view): array => ['key' => $view, 'label' => __('access-center::messages.views.'.$view)], $this->enabledViews()),
         ];
     }
 

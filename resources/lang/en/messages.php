@@ -105,6 +105,19 @@ return [
             'delete' => 'Delete permission',
             'delete_confirm' => 'Delete “:name”? Every role and person loses it when you apply the changes, and code that checks it stops matching.',
         ],
+        'palette' => [
+            'open' => 'Search',
+            'label' => 'Search roles, permissions, people and actions',
+            'placeholder' => 'Search roles, permissions, people and actions',
+            'none' => 'Nothing found.',
+            'hint' => 'Up and down arrows to move, Enter to open, Esc to close.',
+            'kinds' => ['action' => 'Action', 'role' => 'Role', 'permission' => 'Permission', 'person' => 'Person'],
+            'actions' => [
+                'view' => 'Go to :view',
+                'findings' => 'Show findings',
+                'review' => 'Review changes',
+            ],
+        ],
         'findings' => [
             'label' => 'Findings',
             'title' => 'Worth a look',

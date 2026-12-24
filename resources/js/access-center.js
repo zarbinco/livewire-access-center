@@ -7,6 +7,7 @@ import { buildChangeSet, countChanges, describeChanges, isNewPermission, isNewRo
 import { autoColor, cellState, clone, findById, initial, membersOf, permissionGroups, sameId, unmetRequirements } from './lib/model.js';
 import { builtInFindings } from './lib/findings.js';
 import { linkPath, mapLinks } from './lib/map.js';
+import { nextOption, paletteResults } from './lib/palette.js';
 import { createText } from './lib/text.js';
 
 const TAB_KEYS = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
@@ -105,6 +106,8 @@ export function accessCenter() {
         selectedPersonId: null,
         peopleQuery: '',
         peopleRole: '',
+        /** The Ctrl K search. */
+        palette: { query: '', active: 0 },
         /** Whether the findings panel is open. */
         findingsOpen: false,
         /** The person, role or permission pointed at in the Map view. */
@@ -1050,6 +1053,103 @@ export function accessCenter() {
             }
         },
 
+        /* Ctrl K search */
+
+        get paletteShortcut() {
+            const platform = globalThis.navigator?.userAgentData?.platform ?? globalThis.navigator?.platform ?? '';
+
+            return /mac|iphone|ipad/i.test(platform) ? '⌘K' : 'Ctrl K';
+        },
+
+        /** Everything the search can find, actions first. */
+        get paletteItems() {
+            const items = [];
+            const action = (key, label, run) => items.push({ key: `action:${key}`, kind: 'action', label, detail: null, run });
+
+            for (const view of this.config.views ?? []) {
+                action(`view:${view.key}`, this.t('palette.actions.view', { view: view.label }), () => this.$wire?.set?.('view', view.key));
+            }
+
+            if (this.config.features?.findings === true) {
+                action('findings', this.t('palette.actions.findings'), () => this.openFindings());
+            }
+
+            if (this.canCreateRole) {
+                action('new-role', this.t('new_role'), () => this.openNewRole());
+            }
+
+            if (this.canCreatePermission) {
+                action('new-permission', this.t('new_permission'), () => this.openNewPermission());
+            }
+
+            if (this.allowed('people.add')) {
+                action('add-person', this.t('finder.button'), () => this.openFinder());
+            }
+
+            if (this.changeCount > 0) {
+                action('review', this.t('palette.actions.review'), () => this.openReview());
+            }
+
+            if (this.canUndo) {
+                action('undo', this.t('changes.undo'), () => this.undo());
+            }
+
+            for (const role of this.draft.roles) {
+                items.push({ key: `role:${role.id}`, kind: 'role', label: role.label ?? role.name, detail: role.name, run: () => this.select(role.id) });
+            }
+
+            for (const permission of this.draft.permissions) {
+                items.push({ key: `permission:${permission.id}`, kind: 'permission', label: permission.label ?? permission.name, detail: permission.name, run: () => this.selectPermission(permission.id) });
+            }
+
+            for (const person of this.draft.people) {
+                items.push({ key: `person:${person.id}`, kind: 'person', label: person.name, detail: person.contact ?? null, run: () => this.selectPerson(person.id) });
+            }
+
+            return items;
+        },
+
+        get paletteResults() {
+            return paletteResults(this.palette.query, this.paletteItems);
+        },
+
+        openPalette() {
+            if (this.config.features?.command_palette !== true || this.$refs?.paletteDialog?.open) {
+                return;
+            }
+
+            this.palette = { query: '', active: 0 };
+            this.$refs?.paletteDialog?.showModal();
+            this.$nextTick?.(() => this.$refs?.paletteInput?.focus());
+        },
+
+        closePalette() {
+            this.$refs?.paletteDialog?.close();
+        },
+
+        onPaletteKey(event) {
+            const results = this.paletteResults;
+
+            if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
+                event.preventDefault();
+                this.palette.active = nextOption(this.palette.active, results.length, event.key);
+                this.$nextTick?.(() => this.$root?.querySelector?.(`#ac-palette-option-${this.palette.active}`)?.scrollIntoView?.({ block: 'nearest' }));
+            } else if (event.key === 'Enter') {
+                event.preventDefault();
+                this.runPaletteItem(results[this.palette.active]);
+            }
+        },
+
+        /** Close the search and do what the chosen result says. */
+        runPaletteItem(item) {
+            if (!item) {
+                return;
+            }
+
+            this.closePalette();
+            item.run();
+        },
+
         /* Findings */
 
         /**
@@ -1465,7 +1565,10 @@ export function accessCenter() {
 
             const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName ?? '') || event.target?.isContentEditable;
 
-            if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z' && !typing && this.canUndo) {
+            if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'k' && this.config.features?.command_palette === true) {
+                event.preventDefault();
+                this.openPalette();
+            } else if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z' && !typing && this.canUndo) {
                 event.preventDefault();
                 this.undo();
             } else if (event.key === 'Escape' && (this.selected !== null || this.selectedPermissionId !== null || this.selectedPersonId !== null || this.findingsOpen)) {

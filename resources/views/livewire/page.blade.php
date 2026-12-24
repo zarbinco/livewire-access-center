@@ -52,19 +52,28 @@
     @if ($views === [])
         <p class="ac-empty">{{ __('access-center::messages.no_views') }}</p>
     @else
-        <div class="ac-tabs" role="tablist" aria-label="{{ __('access-center::messages.views.label') }}" x-on:keydown="onTabKey($event)">
-            @foreach ($views as $key)
-                <button
-                    type="button"
-                    role="tab"
-                    class="ac-tab"
-                    id="ac-tab-{{ $key }}"
-                    aria-controls="ac-panel"
-                    aria-selected="{{ $view === $key ? 'true' : 'false' }}"
-                    tabindex="{{ $view === $key ? '0' : '-1' }}"
-                    wire:click="$set('view', '{{ $key }}')"
-                >{{ __('access-center::messages.views.'.$key) }}</button>
-            @endforeach
+        <div class="ac-view-bar">
+            <div class="ac-tabs" role="tablist" aria-label="{{ __('access-center::messages.views.label') }}" x-on:keydown="onTabKey($event)">
+                @foreach ($views as $key)
+                    <button
+                        type="button"
+                        role="tab"
+                        class="ac-tab"
+                        id="ac-tab-{{ $key }}"
+                        aria-controls="ac-panel"
+                        aria-selected="{{ $view === $key ? 'true' : 'false' }}"
+                        tabindex="{{ $view === $key ? '0' : '-1' }}"
+                        wire:click="$set('view', '{{ $key }}')"
+                    >{{ __('access-center::messages.views.'.$key) }}</button>
+                @endforeach
+            </div>
+            @if ($palette)
+                <button type="button" class="ac-button ac-palette-button" x-on:click="openPalette()" aria-haspopup="dialog">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                    <span>{{ __('access-center::messages.ui.palette.open') }}</span>
+                    <kbd class="ac-kbd" x-text="paletteShortcut">Ctrl K</kbd>
+                </button>
+            @endif
         </div>
 
         <section class="ac-panel" id="ac-panel" role="tabpanel" aria-labelledby="ac-tab-{{ $view }}" wire:key="ac-panel-{{ $view }}">
@@ -92,6 +101,9 @@
         @include('access-center::livewire.partials.person-sheet')
         @if ($findings)
             @include('access-center::livewire.partials.findings-sheet')
+        @endif
+        @if ($palette)
+            @include('access-center::livewire.partials.palette')
         @endif
         @include('access-center::livewire.partials.toasts')
     </div>

@@ -1145,3 +1145,87 @@ test('takes the app findings that come back after applying', async () => {
 
     assert.equal(page.config.findings.superPeopleMax, 1);
 });
+
+function palettePage(overrides = {}) {
+    const keys = ['command_palette', 'findings', 'roles.create', 'roles.permissions', 'people.add', 'people.assign'];
+    const features = Object.fromEntries(keys.map((key) => [key, true]));
+    const page = editor({
+        features,
+        can: { ...features },
+        views: [{ key: 'map', label: 'Map' }, { key: 'people', label: 'People' }],
+        copy: { ...copy, new_role: 'New role', palette: { actions: { view: 'Go to :view', findings: 'Findings', review: 'Review' } }, finder: { button: 'Add someone' }, changes: { undo: 'Undo', count: { other: ':count' } } },
+        ...overrides,
+    });
+    page.$refs = { paletteDialog: dialog(), paletteInput: { focus() {} }, newRoleDialog: dialog(), finderDialog: dialog() };
+    page.sets = [];
+    page.$wire = { set: (name, value) => page.sets.push([name, value]) };
+
+    return page;
+}
+
+test('Ctrl K or Cmd K opens the search, also from a text field', () => {
+    const page = palettePage();
+    const press = (options) => {
+        const event = { key: 'k', target: { tagName: 'INPUT' }, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...options };
+        page.onKeydown(event);
+
+        return event;
+    };
+
+    assert.equal(press({ ctrlKey: true }).defaultPrevented, true);
+    assert.equal(page.$refs.paletteDialog.open, true);
+
+    page.closePalette();
+    press({ metaKey: true });
+    assert.equal(page.$refs.paletteDialog.open, true);
+
+    const off = palettePage({ features: { command_palette: false } });
+    off.onKeydown({ key: 'k', ctrlKey: true, target: {}, preventDefault() {} });
+    assert.equal(off.$refs.paletteDialog.open, false);
+});
+
+test('offers only the actions the viewer may take', () => {
+    const page = palettePage();
+    const labels = () => page.paletteItems.filter((item) => item.kind === 'action').map((item) => item.label);
+
+    assert.deepEqual(labels(), ['Go to Map', 'Go to People', 'Findings', 'New role', 'Add someone']);
+
+    page.toggle(2, 'posts.update');
+    assert.deepEqual(labels().slice(-2), ['Review', 'Undo']);
+
+    const readOnly = palettePage({ readOnly: true });
+    assert.deepEqual(readOnly.paletteItems.filter((item) => item.kind === 'action').map((item) => item.label), ['Go to Map', 'Go to People', 'Findings']);
+});
+
+test('the arrow keys and Enter pick a result and open it', () => {
+    const page = palettePage();
+    const key = (name) => page.onPaletteKey({ key: name, preventDefault() {} });
+
+    page.openPalette();
+    page.palette.query = 'ali';
+    assert.deepEqual(page.paletteResults.map((item) => item.key), ['person:3']);
+
+    key('Enter');
+    assert.equal(page.$refs.paletteDialog.open, false);
+    assert.equal(page.selectedPerson.id, 3);
+
+    page.openPalette();
+    page.palette.query = 'go to';
+    key('ArrowDown');
+    key('Enter');
+    assert.deepEqual(page.sets, [['view', 'people']]);
+});
+
+test('finds roles and permissions by name as well as label', () => {
+    const page = palettePage();
+
+    page.palette.query = 'posts.pub';
+    page.runPaletteItem(page.paletteResults[0]);
+    assert.equal(page.selectedPermission.name, 'posts.publish');
+
+    page.palette.query = 'archived';
+    page.runPaletteItem(page.paletteResults[0]);
+    assert.equal(page.selectedRole.id, 3);
+
+    page.runPaletteItem(undefined);
+});

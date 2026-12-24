@@ -151,3 +151,23 @@ it('draws the map in the map view only', function (): void {
         ->set('view', 'people')
         ->assertDontSeeHtml('class="ac-map-wrap"');
 });
+
+it('offers the Ctrl K search when it is turned on', function (): void {
+    $html = Livewire::actingAs(samplePerson('admin@example.com'))->test(Page::class)->html();
+
+    expect($html)->toContain('x-ref="paletteDialog"')
+        ->and($html)->toContain('class="ac-button ac-palette-button"')
+        ->and(clientConfig($html)['views'])->toBe([
+            ['key' => 'map', 'label' => 'Map'],
+            ['key' => 'matrix', 'label' => 'Matrix'],
+            ['key' => 'people', 'label' => 'People'],
+        ]);
+
+    config(['access-center.features.command_palette' => false, 'access-center.features.views.map' => false]);
+
+    $html = Livewire::actingAs(samplePerson('admin@example.com'))->test(Page::class)->html();
+
+    expect($html)->not->toContain('x-ref="paletteDialog"')
+        ->and($html)->not->toContain('ac-palette-button')
+        ->and(array_column(clientConfig($html)['views'], 'key'))->toBe(['matrix', 'people']);
+});
