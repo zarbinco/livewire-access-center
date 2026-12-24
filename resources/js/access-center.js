@@ -3,7 +3,7 @@
  * ships with Livewire. Built to resources/dist/access-center.js.
  */
 
-import { countChanges, describeChanges, isNewRole } from './lib/changes.js';
+import { buildChangeSet, countChanges, describeChanges, isNewRole, rebase } from './lib/changes.js';
 import { autoColor, cellState, clone, findById, initial, membersOf, permissionGroups, sameId, unmetRequirements } from './lib/model.js';
 import { createText } from './lib/text.js';
 
@@ -14,6 +14,11 @@ const HISTORY_LIMIT = 100;
 const COLOR = /^#[0-9a-f]{6}$/;
 
 const NAME_LENGTH = 255;
+
+const TOAST_TIME = 5000;
+
+/** How many names a review line lists before "and N more". */
+const LIST_LIMIT = 4;
 
 const EMPTY_SNAPSHOT = { guard: '', roles: [], permissions: [], people: [], sessions_supported: false, fingerprint: '', actor: null };
 
@@ -93,6 +98,10 @@ export function accessCenter() {
         returnFocus: null,
         activeCell: [0, 0],
         newRole: { name: '', label: '', from: '', errors: {} },
+        review: { applying: false, errors: [], stale: null },
+        toasts: [],
+        nextToast: 1,
+        leaveGuards: [],
 
         init() {
             const source = this.$root?.querySelector?.('script[data-ac-config]');
@@ -100,6 +109,46 @@ export function accessCenter() {
             if (source) {
                 this.configure(JSON.parse(source.textContent));
             }
+
+            this.guardLeaving();
+        },
+
+        destroy() {
+            for (const [target, name, listener] of this.leaveGuards) {
+                target.removeEventListener(name, listener);
+            }
+
+            this.leaveGuards = [];
+        },
+
+        /**
+         * Warn before leaving the page with changes that are not applied,
+         * also when the app moves between pages with wire:navigate.
+         */
+        guardLeaving() {
+            const win = globalThis.window;
+            const doc = globalThis.document;
+
+            if (!win || !doc) {
+                return;
+            }
+
+            const unload = (event) => {
+                if (this.changeCount > 0 && !this.review.applying) {
+                    event.preventDefault();
+                    event.returnValue = '';
+                }
+            };
+
+            const navigate = (event) => {
+                if (this.changeCount > 0 && !win.confirm(this.t('changes.leave'))) {
+                    event.preventDefault();
+                }
+            };
+
+            win.addEventListener('beforeunload', unload);
+            doc.addEventListener('livewire:navigate', navigate);
+            this.leaveGuards = [[win, 'beforeunload', unload], [doc, 'livewire:navigate', navigate]];
         },
 
         /**
@@ -552,6 +601,221 @@ export function accessCenter() {
                 event.preventDefault();
                 this.close();
             }
+        },
+
+        /* Review and apply */
+
+        openReview() {
+            if (!this.changeCount) {
+                return;
+            }
+
+            this.review = { applying: false, errors: [], stale: null };
+            this.$refs.reviewDialog?.showModal();
+        },
+
+        closeReview() {
+            if (!this.review.applying) {
+                this.$refs.reviewDialog?.close();
+            }
+        },
+
+        /**
+         * A list of names for a review line: "A, B and 3 more".
+         */
+        names(list) {
+            const shown = list.slice(0, LIST_LIMIT).join(this.t('list_separator'));
+
+            return list.length > LIST_LIMIT ? this.t('review.and_more', { list: shown, count: list.length - LIST_LIMIT }) : shown;
+        },
+
+        permissionLabels(names) {
+            return this.names(names.map((name) => this.findPermission(name)?.label ?? this.findPermission(name, this.base)?.label ?? name));
+        },
+
+        /**
+         * The staged changes in words, for the review dialog.
+         *
+         * @returns {Array<{key: string, kind: string, text: string, detail: string|null}>}
+         */
+        get reviewItems() {
+            const items = [];
+
+            this.changes.forEach((change, index) => {
+                const role = change.role?.label ?? change.role?.name ?? '';
+                const person = change.person?.name ?? '';
+                const add = (kind, text, detail = null) => items.push({ key: `${index}-${kind}-${items.length}`, kind, text, detail });
+
+                switch (change.type) {
+                    case 'role.created':
+                        add('add', this.t('review.role_created', { role }));
+                        break;
+                    case 'role.deleted':
+                        add('remove', this.t('review.role_deleted', { role }), change.members.length
+                            ? this.t('review.lose_role', { people: this.names(change.members.map((member) => member.name)) })
+                            : null);
+                        break;
+                    case 'role.renamed':
+                        add('change', this.t('review.role_renamed', { from: change.from, to: change.to }), this.t('review.rename_warning'));
+                        break;
+                    case 'role.details':
+                        add('change', this.t('review.role_details', { role }));
+                        break;
+                    case 'role.appearance':
+                        add('change', this.t('review.role_appearance', { role }));
+                        break;
+                    case 'role.permissions':
+                        if (change.added.length) {
+                            add('add', this.t('review.role_gets', { role, list: this.permissionLabels(change.added) }));
+                        }
+
+                        if (change.removed.length) {
+                            add('remove', this.t('review.role_loses', { role, list: this.permissionLabels(change.removed) }));
+                        }
+                        break;
+                    case 'person.roles':
+                        if (change.added.length) {
+                            add('add', this.t('review.person_gets', { person, list: this.names(change.added.map((item) => item?.label ?? '')) }));
+                        }
+
+                        if (change.removed.length) {
+                            add('remove', this.t('review.person_loses', { person, list: this.names(change.removed.map((item) => item?.label ?? '')) }));
+                        }
+                        break;
+                    case 'person.permissions':
+                        if (change.added.length) {
+                            add('add', this.t('review.person_granted', { person, list: this.permissionLabels(change.added) }));
+                        }
+
+                        if (change.removed.length) {
+                            add('remove', this.t('review.person_revoked', { person, list: this.permissionLabels(change.removed) }));
+                        }
+                        break;
+                }
+            });
+
+            return items;
+        },
+
+        /** Sensitive permissions the changes give to roles or people. */
+        get sensitiveGiven() {
+            const names = new Set();
+
+            for (const change of this.changes) {
+                if ((change.type === 'role.permissions' || change.type === 'person.permissions') && change.added) {
+                    change.added.filter((name) => this.findPermission(name)?.sensitive).forEach((name) => names.add(name));
+                }
+            }
+
+            return [...names];
+        },
+
+        /**
+         * Send the staged changes to the server.
+         */
+        async apply() {
+            if (this.review.applying || !this.changeCount || !this.$wire) {
+                return;
+            }
+
+            const selectedKey = this.selectedRole?.key ?? null;
+            this.review = { applying: true, errors: [], stale: null };
+
+            let result;
+
+            try {
+                result = await this.$wire.apply(buildChangeSet(this.base, this.draft));
+            } catch {
+                result = { ok: false, errors: [this.t('review.failed')] };
+            }
+
+            this.review.applying = false;
+
+            if (result?.ok) {
+                if (result.redirect) {
+                    return;
+                }
+
+                const created = result.created ?? {};
+
+                this.load(result.snapshot ?? this.draft);
+
+                if (selectedKey && created[selectedKey] !== undefined) {
+                    this.selected = created[selectedKey];
+                } else {
+                    this.keepSelection();
+                }
+
+                this.$refs.reviewDialog?.close();
+
+                return;
+            }
+
+            this.review.errors = (result?.errors ?? []).filter(Boolean);
+
+            if (result?.stale && result.snapshot) {
+                this.review.stale = result.snapshot;
+                this.review.errors = [];
+            }
+        },
+
+        /** Keep the staged changes, on top of what someone else saved. */
+        restage() {
+            const fresh = this.review.stale;
+
+            if (!fresh) {
+                return;
+            }
+
+            const draft = rebase(this.base, this.draft, fresh);
+
+            this.base = clone({ ...EMPTY_SNAPSHOT, ...fresh });
+            this.draft = draft;
+            this.history = [];
+            this.coalescing = null;
+            this.review = { applying: false, errors: [], stale: null };
+            this.keepSelection();
+
+            if (!this.changeCount) {
+                this.$refs.reviewDialog?.close();
+            }
+        },
+
+        /** Drop the staged changes and show what is saved now. */
+        reloadFresh() {
+            const fresh = this.review.stale;
+
+            if (fresh) {
+                this.load(fresh);
+            }
+
+            this.review = { applying: false, errors: [], stale: null };
+            this.$refs.reviewDialog?.close();
+        },
+
+        /* Messages */
+
+        /**
+         * Show a toast; the server sends these as "access-center-notify".
+         *
+         * @param {{type?: string, message?: string}} detail
+         */
+        notify(detail) {
+            const message = String(detail?.message ?? '');
+
+            if (!message) {
+                return;
+            }
+
+            const id = this.nextToast++;
+            const type = ['success', 'error', 'warning', 'info'].includes(detail?.type) ? detail.type : 'info';
+
+            this.toasts.push({ id, type, message });
+            globalThis.setTimeout?.(() => this.dismiss(id), TOAST_TIME);
+        },
+
+        dismiss(id) {
+            this.toasts = this.toasts.filter((toast) => toast.id !== id);
         },
 
         /* Matrix */

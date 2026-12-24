@@ -379,3 +379,159 @@ test('Ctrl Z undoes unless typing; Escape closes the panel', () => {
     page.onKeydown(key('Escape'));
     assert.equal(page.selected, null);
 });
+
+function dialog() {
+    return { open: false, showModal() { this.open = true; }, close() { this.open = false; } };
+}
+
+test('applies the change set and starts again from the new snapshot', async () => {
+    const page = editor();
+    const sent = [];
+    page.$refs = { reviewDialog: dialog(), newRoleDialog: dialog() };
+    page.newRole = { name: 'moderator', label: '', from: '', errors: {} };
+    page.createRole();
+    page.toggle(2, 'posts.update');
+
+    const fresh = { ...JSON.parse(JSON.stringify(snapshot)), fingerprint: 'f2' };
+    fresh.roles.push({ id: 9, name: 'moderator', label: 'moderator', kind: 'custom', permissions: [] });
+    page.$wire = { apply: async (set) => { sent.push(set); return { ok: true, errors: [], stale: false, snapshot: fresh, created: { 'new-1': 9 }, redirect: null }; } };
+
+    page.openReview();
+    assert.equal(page.$refs.reviewDialog.open, true);
+
+    await page.apply();
+
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].fingerprint, 'abc');
+    assert.deepEqual(sent[0].roles.create, [{ key: 'new-1', name: 'moderator', permissions: [] }]);
+    assert.equal(page.base.fingerprint, 'f2');
+    assert.equal(page.changeCount, 0);
+    assert.equal(page.history.length, 0);
+    assert.equal(page.selected, 9, 'the new role stays open under its real id');
+    assert.equal(page.$refs.reviewDialog.open, false);
+});
+
+test('keeps the dialog open with the errors when nothing was applied', async () => {
+    const page = editor();
+    page.$refs = { reviewDialog: dialog() };
+    page.toggle(2, 'posts.update');
+    page.$wire = { apply: async () => ({ ok: false, errors: ['Nope.', ''], stale: false, snapshot: null }) };
+
+    page.openReview();
+    await page.apply();
+
+    assert.deepEqual(page.review.errors, ['Nope.']);
+    assert.equal(page.changeCount, 1);
+    assert.equal(page.$refs.reviewDialog.open, true);
+
+    page.$wire = { apply: async () => { throw new Error('offline'); } };
+    page.copy = undefined;
+    await page.apply();
+    assert.equal(page.review.errors.length, 1);
+    assert.equal(page.review.applying, false);
+});
+
+test('offers to keep the changes on top of a newer snapshot, or to drop them', async () => {
+    const fresh = { ...JSON.parse(JSON.stringify(snapshot)), fingerprint: 'f2' };
+    fresh.roles[1].permissions = ['posts.view', 'posts.publish', 'posts.delete'];
+    fresh.permissions.push({ id: 4, name: 'posts.delete', label: 'Delete posts', group: 'Posts', requires: [], sensitive: true });
+
+    const page = editor();
+    page.$refs = { reviewDialog: dialog() };
+    page.toggle(2, 'posts.update');
+    page.$wire = { apply: async () => ({ ok: false, errors: ['stale'], stale: true, snapshot: fresh }) };
+    page.openReview();
+    await page.apply();
+
+    assert.equal(page.review.stale, fresh);
+    page.restage();
+
+    assert.equal(page.base.fingerprint, 'f2');
+    assert.deepEqual(page.findRole(2).permissions.sort(), ['posts.delete', 'posts.publish', 'posts.update', 'posts.view']);
+    assert.equal(page.changeCount, 1);
+    assert.equal(page.review.stale, null);
+
+    page.review.stale = { ...fresh, fingerprint: 'f3' };
+    page.reloadFresh();
+    assert.equal(page.base.fingerprint, 'f3');
+    assert.equal(page.changeCount, 0);
+    assert.equal(page.$refs.reviewDialog.open, false);
+});
+
+test('describes the staged changes for review', () => {
+    const page = editor({
+        copy: {
+            ...copy,
+            list_separator: ', ',
+            review: { role_gets: ':role gets :list', role_loses: ':role loses :list', role_deleted: 'Delete :role', lose_role: ':people lose it', and_more: ':list and :count more' },
+        },
+    });
+
+    page.toggle(2, 'posts.update');
+    page.toggle(2, 'posts.view');
+    page.deleteRole(3);
+
+    assert.deepEqual(page.reviewItems.map((item) => [item.kind, item.text, item.detail]), [
+        ['remove', 'Delete Archived', null],
+        ['add', 'Editor gets Edit posts', null],
+        ['remove', 'Editor loses See posts', null],
+    ]);
+    assert.equal(page.names(['a', 'b', 'c', 'd', 'e', 'f']), 'a, b, c, d and 2 more');
+    assert.deepEqual(page.sensitiveGiven, []);
+
+    const other = editor();
+    other.toggle(3, 'posts.publish');
+    other.toggle(3, 'posts.view');
+    assert.deepEqual(other.sensitiveGiven, ['posts.publish']);
+});
+
+test('shows toasts and lets them go', () => {
+    const page = editor();
+    const timers = [];
+    globalThis.setTimeout = (callback, time) => timers.push([callback, time]);
+
+    page.notify({ type: 'success', message: 'Changes applied.' });
+    page.notify({ type: 'weird', message: 'Hello' });
+    page.notify({ message: '' });
+
+    assert.deepEqual(page.toasts.map((toast) => [toast.type, toast.message]), [['success', 'Changes applied.'], ['info', 'Hello']]);
+
+    timers[0][0]();
+    assert.deepEqual(page.toasts.map((toast) => toast.message), ['Hello']);
+});
+
+test('warns before leaving with changes that are not applied', () => {
+    const listeners = {};
+    const target = (name) => ({ addEventListener: (event, callback) => { listeners[`${name}:${event}`] = callback; }, removeEventListener: (event) => { delete listeners[`${name}:${event}`]; } });
+    let answer = false;
+    globalThis.window = { ...target('window'), confirm: () => answer };
+    globalThis.document = target('document');
+
+    const page = editor();
+    page.guardLeaving();
+
+    const event = () => ({ prevented: false, preventDefault() { this.prevented = true; } });
+    const clean = event();
+    listeners['window:beforeunload'](clean);
+    assert.equal(clean.prevented, false);
+
+    page.toggle(2, 'posts.update');
+    const unload = event();
+    listeners['window:beforeunload'](unload);
+    assert.equal(unload.prevented, true);
+
+    const stay = event();
+    listeners['document:livewire:navigate'](stay);
+    assert.equal(stay.prevented, true);
+
+    answer = true;
+    const leave = event();
+    listeners['document:livewire:navigate'](leave);
+    assert.equal(leave.prevented, false);
+
+    page.destroy();
+    assert.deepEqual(Object.keys(listeners), []);
+
+    delete globalThis.window;
+    delete globalThis.document;
+});

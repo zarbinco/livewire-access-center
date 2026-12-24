@@ -119,3 +119,20 @@ it('reports ids that cannot be people as unknown', function (): void {
         expect($exception->errors())->toHaveKey('people.0.id');
     }
 });
+
+it('gives the same role to several people in one change set', function (): void {
+    $admin = samplePerson('admin@example.com');
+    $writer = samplePerson('writer@example.com');
+    $support = samplePerson('support@example.com');
+    $analyst = Role::findByName('analyst', 'web');
+
+    AccessCenter::apply(['people' => [
+        ['id' => $writer->id, 'add' => [$analyst->id]],
+        ['id' => $support->id, 'remove' => [$analyst->id]],
+        ['id' => samplePerson('editor@example.com')->id, 'add' => [$analyst->id]],
+    ]], $admin);
+
+    expect($writer->fresh()->hasRole('analyst'))->toBeTrue()
+        ->and($support->fresh()->hasRole('analyst'))->toBeFalse()
+        ->and(samplePerson('editor@example.com')->hasRole('analyst'))->toBeTrue();
+});

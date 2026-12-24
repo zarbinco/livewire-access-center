@@ -276,14 +276,27 @@ final class ChangeService
                 $fail(self::message('errors.unknown_icon'));
             }
         }];
+        // Laravel's distinct rule compares across every list a wildcard
+        // matches, so each nested list is checked on its own.
+        $once = static function (string $attribute, mixed $value, Closure $fail): void {
+            if (! is_array($value)) {
+                return;
+            }
+
+            $keys = array_map(static fn (mixed $item): string => is_scalar($item) ? (string) $item : get_debug_type($item), $value);
+
+            if (count($keys) !== count(array_unique($keys))) {
+                $fail(self::message('errors.listed_twice'));
+            }
+        };
         $role = fn (bool $creating): array => [
             'name' => [$creating ? 'required' : 'sometimes', 'string', 'max:255'],
             'label' => ['sometimes', 'nullable', 'string', 'max:255'],
             'description' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'color' => $color,
             'icon' => $icon,
-            'permissions' => ['sometimes', 'list', 'max:'.self::MAX_ROLE_PERMISSIONS],
-            'permissions.*' => ['string', 'max:255', 'distinct'],
+            'permissions' => ['sometimes', 'list', 'max:'.self::MAX_ROLE_PERMISSIONS, $once],
+            'permissions.*' => ['string', 'max:255'],
         ];
 
         $rules = [
@@ -310,14 +323,14 @@ final class ChangeService
             'people' => ['sometimes', 'list', $max],
             'people.*' => ['array:id,add,remove,grant,revoke'],
             'people.*.id' => ['required', $id, 'distinct'],
-            'people.*.add' => ['sometimes', 'list', $max],
-            'people.*.add.*' => [$id, 'distinct'],
-            'people.*.remove' => ['sometimes', 'list', $max],
-            'people.*.remove.*' => [$id, 'distinct'],
-            'people.*.grant' => ['sometimes', 'list', $max],
-            'people.*.grant.*' => ['string', 'max:255', 'distinct'],
-            'people.*.revoke' => ['sometimes', 'list', $max],
-            'people.*.revoke.*' => ['string', 'max:255', 'distinct'],
+            'people.*.add' => ['sometimes', 'list', $max, $once],
+            'people.*.add.*' => [$id],
+            'people.*.remove' => ['sometimes', 'list', $max, $once],
+            'people.*.remove.*' => [$id],
+            'people.*.grant' => ['sometimes', 'list', $max, $once],
+            'people.*.grant.*' => ['string', 'max:255'],
+            'people.*.revoke' => ['sometimes', 'list', $max, $once],
+            'people.*.revoke.*' => ['string', 'max:255'],
         ];
 
         foreach ([true, false] as $creating) {

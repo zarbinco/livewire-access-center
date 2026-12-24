@@ -1256,6 +1256,173 @@ textarea.ac-input {
     display: contents;
 }
 
+/* Review */
+
+.ac-dialog-wide {
+    inline-size: min(36rem, calc(100% - 2rem));
+}
+
+.ac-review {
+    display: grid;
+    gap: 0.875rem;
+}
+
+.ac-review-list {
+    display: grid;
+    gap: 0.125rem;
+    max-block-size: min(50vh, 26rem);
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.ac-review-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    padding: 0.5rem 0.25rem;
+    border-block-end: 1px solid var(--ac-border);
+}
+
+.ac-review-item:last-child {
+    border-block-end: 0;
+}
+
+.ac-review-mark {
+    flex: none;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    margin-block-start: 0.0625rem;
+    border-radius: 999px;
+    background: var(--ac-surface);
+}
+
+.ac-review-mark::after {
+    content: "";
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    background: currentColor;
+    -webkit-mask: var(--ac-review-icon) center / 0.75rem no-repeat;
+    mask: var(--ac-review-icon) center / 0.75rem no-repeat;
+}
+
+.ac-review-item[data-kind="add"] .ac-review-mark {
+    --ac-review-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' d='M8 3v10M3 8h10'/%3E%3C/svg%3E");
+    background: color-mix(in oklab, var(--ac-success) 16%, var(--ac-bg));
+    color: var(--ac-success);
+}
+
+.ac-review-item[data-kind="remove"] .ac-review-mark {
+    --ac-review-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' d='M3 8h10'/%3E%3C/svg%3E");
+    background: color-mix(in oklab, var(--ac-danger) 14%, var(--ac-bg));
+    color: var(--ac-danger);
+}
+
+.ac-review-item[data-kind="change"] .ac-review-mark {
+    --ac-review-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M10.5 2.5l3 3L6 13H3v-3z'/%3E%3C/svg%3E");
+    background: color-mix(in oklab, var(--ac-primary) 14%, var(--ac-bg));
+    color: var(--ac-primary);
+}
+
+.ac-review-text {
+    display: grid;
+    gap: 0.125rem;
+    min-inline-size: 0;
+}
+
+.ac-review-detail {
+    color: var(--ac-muted);
+    font-size: 0.8125rem;
+}
+
+.ac-alert {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0.75rem 0.875rem;
+    border: 1px solid var(--ac-border);
+    border-inline-start-width: 4px;
+    border-radius: var(--ac-radius-small);
+    background: var(--ac-surface);
+    font-size: 0.875rem;
+}
+
+.ac-alert p,
+.ac-alert ul {
+    margin: 0;
+}
+
+.ac-alert ul {
+    padding-inline-start: 1.25rem;
+}
+
+.ac-alert-warning {
+    border-color: color-mix(in oklab, var(--ac-warning) 45%, var(--ac-border));
+    background: color-mix(in oklab, var(--ac-warning) 9%, var(--ac-bg));
+}
+
+.ac-alert-error {
+    border-color: color-mix(in oklab, var(--ac-danger) 45%, var(--ac-border));
+    background: color-mix(in oklab, var(--ac-danger) 8%, var(--ac-bg));
+}
+
+/* Toasts */
+
+.ac-toasts {
+    position: fixed;
+    inset-block-end: 1rem;
+    inset-inline-start: 50%;
+    z-index: 60;
+    display: grid;
+    gap: 0.5rem;
+    inline-size: min(26rem, calc(100% - 2rem));
+    translate: -50% 0;
+    pointer-events: none;
+}
+
+[dir="rtl"] .ac-toasts {
+    translate: 50% 0;
+}
+
+.ac-toast {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.5rem 0.5rem 0.5rem 0.875rem;
+    border: 1px solid var(--ac-border);
+    border-radius: var(--ac-radius-small);
+    background: var(--ac-bg);
+    box-shadow: 0 12px 32px -12px rgb(15 23 42 / 0.4);
+    pointer-events: auto;
+}
+
+.ac-toast-mark {
+    flex: none;
+    inline-size: 0.625rem;
+    block-size: 0.625rem;
+    border-radius: 999px;
+    background: var(--ac-primary);
+}
+
+.ac-toast[data-type="success"] .ac-toast-mark {
+    background: var(--ac-success);
+}
+
+.ac-toast[data-type="error"] .ac-toast-mark {
+    background: var(--ac-danger);
+}
+
+.ac-toast[data-type="warning"] .ac-toast-mark {
+    background: var(--ac-warning);
+}
+
+.ac-toast-text {
+    flex: 1;
+    font-weight: 600;
+}
+
 /* Narrow screens */
 
 @container (max-width: 40rem) {

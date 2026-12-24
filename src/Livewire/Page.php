@@ -5,14 +5,22 @@ declare(strict_types=1);
 namespace Zarbinco\AccessCenter\Livewire;
 
 use ArgumentCountError;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Renderless;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Throwable;
 use TypeError;
+use Zarbinco\AccessCenter\AccessCenter as AccessCenterService;
 use Zarbinco\AccessCenter\Data\Snapshot;
+use Zarbinco\AccessCenter\Exceptions\FeatureDisabledException;
+use Zarbinco\AccessCenter\Exceptions\GuardrailException;
+use Zarbinco\AccessCenter\Exceptions\StaleSnapshotException;
 use Zarbinco\AccessCenter\Facades\AccessCenter;
 use Zarbinco\AccessCenter\Support\Assets;
 
@@ -43,6 +51,50 @@ final class Page extends Component
     public function updatedView(string $view): void
     {
         $this->view = $this->resolveView($view);
+    }
+
+    /**
+     * Apply the changes staged in the page. The page keeps drawing itself,
+     * so this returns what it needs instead of rendering again.
+     *
+     * @param  array<array-key, mixed>  $changes  A change set, as documented in ChangeSet.
+     * @return array{ok: bool, errors: list<string>, stale: bool, snapshot: array<string, mixed>|null, created: array<string, int|string>, redirect: string|null}
+     */
+    #[Renderless]
+    public function apply(array $changes): array
+    {
+        $actor = Auth::user();
+        $failed = static fn (string $message, bool $stale = false, ?array $snapshot = null): array => [
+            'ok' => false, 'errors' => [$message], 'stale' => $stale, 'snapshot' => $snapshot, 'created' => [], 'redirect' => null,
+        ];
+
+        try {
+            $result = app(AccessCenterService::class)->apply($changes, $actor);
+        } catch (ValidationException $exception) {
+            return [...$failed(''), 'errors' => array_values(array_unique(array_filter(Arr::flatten($exception->errors()), is_string(...))))];
+        } catch (StaleSnapshotException $exception) {
+            return $failed($exception->getMessage(), true, $this->snapshotFor());
+        } catch (GuardrailException $exception) {
+            return $failed($exception->getMessage());
+        } catch (FeatureDisabledException) {
+            return $failed(__('access-center::messages.errors.feature_disabled'));
+        } catch (AuthorizationException) {
+            return $failed(__('access-center::messages.errors.not_allowed'));
+        }
+
+        if (! $result->isEmpty()) {
+            AccessCenter::notifier()->notify($this, 'success', __('access-center::messages.applied'));
+        }
+
+        if ($result->actorLostAccess) {
+            $target = config('access-center.after_self_lockout');
+            $target = is_string($target) && $target !== '' ? $target : '/';
+            $this->redirect($target);
+
+            return ['ok' => true, 'errors' => [], 'stale' => false, 'snapshot' => null, 'created' => $result->createdRoles, 'redirect' => $target];
+        }
+
+        return ['ok' => true, 'errors' => [], 'stale' => false, 'snapshot' => $this->snapshotFor(), 'created' => $result->createdRoles, 'redirect' => null];
     }
 
     public function render(): View
@@ -118,7 +170,7 @@ final class Page extends Component
         $colors = config('access-center.roles.colors');
 
         return [
-            'snapshot' => [...$snapshot->toArray(), 'actor' => Auth::id()],
+            'snapshot' => $this->snapshotFor($snapshot),
             'locale' => str_replace('_', '-', app()->getLocale()),
             'features' => AccessCenter::features()->all(),
             'can' => $readOnly ? [] : $this->abilities(),
@@ -129,6 +181,16 @@ final class Page extends Component
             'colors' => is_array($colors) ? array_values(array_filter($colors, is_string(...))) : [],
             'reserved' => AccessCenter::protectedRoles(),
         ];
+    }
+
+    /**
+     * The snapshot as the page's script reads it.
+     *
+     * @return array<string, mixed>
+     */
+    private function snapshotFor(?Snapshot $snapshot = null): array
+    {
+        return [...($snapshot ?? AccessCenter::snapshot())->toArray(), 'actor' => Auth::id()];
     }
 
     /**

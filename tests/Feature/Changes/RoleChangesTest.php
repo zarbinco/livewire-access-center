@@ -190,3 +190,25 @@ it('fires one event with everything that changed', function (): void {
         && $event->changes === $result->changes
         && array_column(array_map(fn (AppliedChange $change): array => $change->toArray(), $event->changes), 'action') === ['role.created', 'person.roles_changed']);
 });
+
+it('changes several roles that share permissions in one change set', function (): void {
+    AccessCenter::apply([
+        'roles' => [
+            'create' => [['key' => 'new-1', 'name' => 'reviewer', 'permissions' => ['posts.view', 'posts.update']]],
+            'update' => [
+                ['id' => role('editor')->id, 'permissions' => ['posts.view', 'posts.update', 'posts.delete']],
+                ['id' => role('writer')->id, 'permissions' => ['posts.view', 'posts.update']],
+            ],
+        ],
+    ], $this->admin);
+
+    expect(role('editor')->permissions->pluck('name')->sort()->values()->all())->toBe(['posts.delete', 'posts.update', 'posts.view'])
+        ->and(role('writer')->permissions->pluck('name')->sort()->values()->all())->toBe(['posts.update', 'posts.view'])
+        ->and(role('reviewer')->permissions->pluck('name')->sort()->values()->all())->toBe(['posts.update', 'posts.view']);
+});
+
+it('refuses a permission listed twice for one role', function (): void {
+    expect(fn () => AccessCenter::apply([
+        'roles' => ['update' => [['id' => role('writer')->id, 'permissions' => ['posts.view', 'posts.view']]]],
+    ], $this->admin))->toThrow(ValidationException::class, 'Each entry may be listed only once.');
+});

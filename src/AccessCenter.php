@@ -13,17 +13,25 @@ use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Number;
+use Illuminate\Validation\ValidationException;
 use Zarbinco\AccessCenter\Catalogs\ConfigCatalog;
 use Zarbinco\AccessCenter\Catalogs\DatabaseCatalog;
 use Zarbinco\AccessCenter\Catalogs\EnumCatalog;
 use Zarbinco\AccessCenter\Changes\ChangeService;
 use Zarbinco\AccessCenter\Changes\ChangeSet;
+use Zarbinco\AccessCenter\Contracts\Notifier;
 use Zarbinco\AccessCenter\Contracts\PeopleDirectory;
 use Zarbinco\AccessCenter\Contracts\PermissionCatalog;
 use Zarbinco\AccessCenter\Contracts\RoleDetailsStore;
 use Zarbinco\AccessCenter\Data\ChangeResult;
 use Zarbinco\AccessCenter\Data\Snapshot;
+use Zarbinco\AccessCenter\Exceptions\FeatureDisabledException;
+use Zarbinco\AccessCenter\Exceptions\GuardrailException;
 use Zarbinco\AccessCenter\Exceptions\InvalidConfigurationException;
+use Zarbinco\AccessCenter\Exceptions\StaleSnapshotException;
+use Zarbinco\AccessCenter\Notifiers\MaryNotifier;
+use Zarbinco\AccessCenter\Notifiers\SilentNotifier;
+use Zarbinco\AccessCenter\Notifiers\ToastNotifier;
 use Zarbinco\AccessCenter\People\EloquentPeopleDirectory;
 use Zarbinco\AccessCenter\Roles\DatabaseRoleDetailsStore;
 use Zarbinco\AccessCenter\Snapshot\SnapshotReader;
@@ -119,6 +127,12 @@ final class AccessCenter
      * always apply. Nothing is saved unless everything succeeds.
      *
      * @param  array<array-key, mixed>|ChangeSet  $changes
+     *
+     * @throws AuthorizationException when the actor may not do one of the changes
+     * @throws FeatureDisabledException when a change needs a feature that is turned off
+     * @throws ValidationException when the change set is malformed or names something unknown
+     * @throws StaleSnapshotException when the fingerprint no longer matches
+     * @throws GuardrailException when a change breaks a rule that always applies
      */
     public function apply(array|ChangeSet $changes, ?Authenticatable $actor = null): ChangeResult
     {
@@ -168,6 +182,22 @@ final class AccessCenter
         return $store === null
             ? $this->container->make(DatabaseRoleDetailsStore::class)
             : $this->make($store, RoleDetailsStore::class, 'role_details.store');
+    }
+
+    /**
+     * Shows the page's messages: config('access-center.notifier') is 'toast',
+     * 'mary', null or 'none', or the class of your own Notifier.
+     */
+    public function notifier(): Notifier
+    {
+        $notifier = $this->config->get('access-center.notifier', 'toast');
+
+        return match ($notifier) {
+            'toast' => $this->container->make(ToastNotifier::class),
+            'mary' => $this->container->make(MaryNotifier::class),
+            null, 'none' => $this->container->make(SilentNotifier::class),
+            default => $this->make($notifier, Notifier::class, 'notifier'),
+        };
     }
 
     /**

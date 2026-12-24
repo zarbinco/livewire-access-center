@@ -5,6 +5,7 @@
     dir="{{ $rtl ? 'rtl' : 'ltr' }}"
     x-data="accessCenter"
     x-on:keydown.window="onKeydown($event)"
+    x-on:access-center-notify.window="notify($event.detail)"
 >
     @assets
         <link rel="stylesheet" href="{{ $assets->url('access-center.css') }}">
@@ -69,7 +70,9 @@
         @unless ($readOnly)
             @include('access-center::livewire.partials.changes-bar')
             @include('access-center::livewire.partials.new-role')
+            @include('access-center::livewire.partials.review')
         @endunless
         @include('access-center::livewire.partials.role-sheet')
+        @include('access-center::livewire.partials.toasts')
     </div>
 </div>

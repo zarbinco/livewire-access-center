@@ -7,5 +7,6 @@
     <div class="ac-changes-actions">
         <button type="button" class="ac-button" x-on:click="undo()" :disabled="!canUndo" aria-keyshortcuts="Control+Z Meta+Z">{{ __('access-center::messages.ui.changes.undo') }}</button>
         <button type="button" class="ac-button" x-on:click="discard()">{{ __('access-center::messages.ui.changes.discard') }}</button>
+        <button type="button" class="ac-button ac-button-primary" x-on:click="openReview()">{{ __('access-center::messages.ui.changes.review') }}</button>
     </div>
 </div>

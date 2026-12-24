@@ -205,3 +205,80 @@ export function describeChanges(base, draft) {
 export function countChanges(changes) {
     return changes.reduce((count, change) => count + ('added' in change ? change.added.length + change.removed.length : 1), 0);
 }
+
+/**
+ * Put the staged changes on top of a newer snapshot, after someone else
+ * changed access meanwhile. Each change is replayed as a difference:
+ * permissions and roles given or taken, names, labels, colours and icons
+ * changed, roles created or deleted. Changes to roles or people that no
+ * longer exist are dropped, and so are permissions that no longer exist.
+ *
+ * @param {object} base The snapshot the changes were staged on.
+ * @param {object} draft The staged snapshot.
+ * @param {object} fresh The newer snapshot.
+ * @returns {object} A draft based on the newer snapshot.
+ */
+export function rebase(base, draft, fresh) {
+    const result = JSON.parse(JSON.stringify(fresh));
+    const exists = new Set(fresh.permissions.map((permission) => permission.name));
+    const find = (list, id) => list.find((item) => sameId(item.id, id));
+    const deleted = base.roles.filter((role) => !find(draft.roles, role.id)).map((role) => String(role.id));
+    const apply = (list, added, removed) => [...new Set([...list.filter((item) => !removed.includes(item)), ...added])];
+    const difference = (now, before) => [now.filter((item) => !before.includes(item)), before.filter((item) => !now.includes(item))];
+
+    for (const role of draft.roles) {
+        if (isNewRole(role)) {
+            result.roles.push({ ...JSON.parse(JSON.stringify(role)), permissions: role.permissions.filter((name) => exists.has(name)), members: [] });
+            continue;
+        }
+
+        const before = find(base.roles, role.id);
+        const target = find(result.roles, role.id);
+
+        if (!before || !target) {
+            continue;
+        }
+
+        for (const field of ['name', 'label', 'description', 'color', 'icon']) {
+            if (role[field] !== before[field]) {
+                target[field] = role[field];
+            }
+        }
+
+        if (target.kind !== 'super') {
+            const [added, removed] = difference(role.permissions, before.permissions);
+            target.permissions = apply(target.permissions, added, removed).filter((name) => exists.has(name));
+        }
+    }
+
+    result.roles = result.roles.filter((role) => !deleted.includes(String(role.id)));
+
+    const known = (id) => result.roles.some((role) => sameId(role.id, id));
+
+    for (const person of draft.people) {
+        const before = find(base.people, person.id) ?? { roles: [], permissions: [] };
+        let target = find(result.people, person.id);
+        const [addedRoles, removedRoles] = difference(person.roles.map(String), before.roles.map(String));
+        const [granted, revoked] = difference(person.permissions ?? [], before.permissions ?? []);
+
+        if (!addedRoles.length && !removedRoles.length && !granted.length && !revoked.length) {
+            continue;
+        }
+
+        if (!target) {
+            target = { ...JSON.parse(JSON.stringify(person)), roles: [], permissions: [] };
+            result.people.push(target);
+        }
+
+        const roleId = (id) => result.roles.find((role) => String(role.id) === id)?.id ?? id;
+
+        target.roles = apply(target.roles.map(String), addedRoles, removedRoles).filter(known).map(roleId);
+        target.permissions = apply(target.permissions ?? [], granted, revoked).filter((name) => exists.has(name));
+    }
+
+    for (const person of result.people) {
+        person.roles = person.roles.filter(known);
+    }
+
+    return result;
+}

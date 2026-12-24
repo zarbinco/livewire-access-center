@@ -127,3 +127,48 @@ test('counts each permission or role given or taken', () => {
     assert.deepEqual(changes.map((change) => change.type), ['role.created', 'role.permissions', 'role.permissions', 'role.renamed']);
     assert.equal(countChanges(changes), 1 + 2 + 1 + 2);
 });
+
+test('rebase replays the staged differences on a newer snapshot', async () => {
+    const { rebase } = await import('../../resources/js/lib/changes.js');
+    const draft = clone(base);
+    draft.roles[1].permissions = ['posts.view', 'posts.publish'];
+    draft.roles[1].color = '#123456';
+    draft.roles = draft.roles.filter((role) => role.id !== 3);
+    draft.roles.push({ id: 'new-1', key: 'new-1', name: 'moderator', label: 'moderator', kind: 'custom', permissions: ['posts.view', 'gone'], members: [] });
+    draft.people[0].roles.push('new-1');
+    draft.people[1].roles = [2];
+
+    const fresh = clone(base);
+    fresh.fingerprint = 'f2';
+    fresh.permissions = [{ name: 'posts.view' }, { name: 'posts.update' }, { name: 'posts.publish' }, { name: 'posts.delete' }];
+    fresh.roles[1].permissions = ['posts.view', 'posts.update', 'posts.delete'];
+    fresh.roles[1].label = 'Chief editor';
+    fresh.people.push({ id: 12, name: 'Nora', roles: [3], permissions: [] });
+
+    const result = rebase(base, draft, fresh);
+
+    assert.equal(result.fingerprint, 'f2');
+    assert.deepEqual(result.roles.map((role) => role.id), [1, 2, 'new-1']);
+    assert.deepEqual(result.roles[1].permissions.sort(), ['posts.delete', 'posts.publish', 'posts.view'], 'their delete stays, my update removal and publish apply');
+    assert.equal(result.roles[1].label, 'Chief editor', 'their label stays');
+    assert.equal(result.roles[1].color, '#123456');
+    assert.deepEqual(result.roles[2].permissions, ['posts.view'], 'permissions that no longer exist are dropped');
+    assert.deepEqual(result.people.map((person) => [person.id, person.roles]), [[10, [1, 'new-1']], [11, [2]], [12, []]]);
+    assert.deepEqual(buildChangeSet({ ...fresh, roles: fresh.roles }, result).roles.delete, [3]);
+});
+
+test('rebase drops changes to roles someone else deleted', async () => {
+    const { rebase } = await import('../../resources/js/lib/changes.js');
+    const draft = clone(base);
+    draft.roles[2].permissions = ['posts.view', 'posts.update'];
+
+    const fresh = clone(base);
+    fresh.permissions = [{ name: 'posts.view' }, { name: 'posts.update' }];
+    fresh.roles = fresh.roles.filter((role) => role.id !== 3);
+    fresh.people[1].roles = [2];
+
+    const result = rebase(base, draft, fresh);
+
+    assert.deepEqual(result.roles.map((role) => role.id), [1, 2]);
+    assert.deepEqual(buildChangeSet(fresh, result), { fingerprint: 'f1' });
+});

@@ -241,8 +241,10 @@ return [
     | Notifier
     |--------------------------------------------------------------------------
     |
-    | How success and error messages are shown: 'toast' uses the package's
-    | own toast, 'mary' uses MaryUI's toast, or give a class name.
+    | How the page's messages are shown: 'toast' uses the package's own
+    | toast (and sends the browser event "access-center-notify"), 'mary' uses
+    | MaryUI's toast, null shows nothing, or give the class of your own
+    | Zarbinco\AccessCenter\Contracts\Notifier.
     |
     */
 
