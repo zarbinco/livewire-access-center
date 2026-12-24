@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Workbench\App\Models\User;
 use Zarbinco\AccessCenter\Contracts\Notifier;
@@ -194,3 +195,20 @@ final class RecordingNotifier implements Notifier
         $this->messages[] = [$type, $message];
     }
 }
+
+it('applies permission changes together with the roles that use them', function (): void {
+    AccessCenter::features()->enable('permissions.create', 'permissions.update', 'permissions.delete');
+    $update = Permission::findByName('posts.update', 'web');
+    $settings = Permission::findByName('settings.manage', 'web');
+    $writer = Role::findByName('writer', 'web');
+
+    $page = Livewire::actingAs($this->admin)->test(Page::class)->call('apply', [
+        'permissions' => ['create' => [['name' => 'posts.pin']], 'update' => [['id' => $update->id, 'name' => 'posts.edit']], 'delete' => [$settings->id]],
+        'roles' => ['update' => [['id' => $writer->id, 'permissions' => ['posts.create', 'posts.edit', 'posts.pin', 'posts.view']]]],
+    ]);
+
+    expect(returned($page)['ok'])->toBeTrue()
+        ->and($writer->fresh()->permissions->pluck('name')->sort()->values()->all())->toBe(['posts.create', 'posts.edit', 'posts.pin', 'posts.view'])
+        ->and(Role::findByName('editor', 'web')->hasPermissionTo('posts.edit'))->toBeTrue()
+        ->and(Permission::where('name', 'settings.manage')->exists())->toBeFalse();
+});

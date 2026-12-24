@@ -3,7 +3,7 @@
  * ships with Livewire. Built to resources/dist/access-center.js.
  */
 
-import { buildChangeSet, countChanges, describeChanges, isNewRole, rebase } from './lib/changes.js';
+import { buildChangeSet, countChanges, describeChanges, isNewPermission, isNewRole, rebase } from './lib/changes.js';
 import { autoColor, cellState, clone, findById, initial, membersOf, permissionGroups, sameId, unmetRequirements } from './lib/model.js';
 import { createText } from './lib/text.js';
 
@@ -14,6 +14,9 @@ const HISTORY_LIMIT = 100;
 const COLOR = /^#[0-9a-f]{6}$/;
 
 const NAME_LENGTH = 255;
+
+/** The group of a permission without one, as the server guesses it: "posts.create" is in "posts". */
+const GROUP = /^([^.:\s]+)[.:\s]./u;
 
 const TOAST_TIME = 5000;
 
@@ -82,7 +85,7 @@ export function nextCell(row, column, key, rtl = false) {
  */
 export function accessCenter() {
     return {
-        config: { locale: 'en', features: {}, can: {}, readOnly: true, copy: {}, icons: {}, iconChoices: [], colors: [], reserved: [] },
+        config: { locale: 'en', rtl: false, features: {}, can: {}, readOnly: true, copy: {}, icons: {}, iconChoices: [], colors: [], reserved: [] },
         base: clone(EMPTY_SNAPSHOT),
         draft: clone(EMPTY_SNAPSHOT),
         text: createText({}, 'en'),
@@ -94,6 +97,9 @@ export function accessCenter() {
 
         /** Id of the role open in the panel. */
         selected: null,
+        /** Id of the permission open in the panel. */
+        selectedPermissionId: null,
+        newPermission: { name: '', errors: {} },
         confirmingDelete: false,
         returnFocus: null,
         activeCell: [0, 0],
@@ -158,7 +164,7 @@ export function accessCenter() {
             const { snapshot, ...settings } = config;
 
             this.config = { ...this.config, ...settings };
-            this.text = createText(this.config.copy ?? {}, this.config.locale ?? 'en');
+            this.text = createText(this.config.copy ?? {}, this.config.locale ?? 'en', this.config.rtl === true);
             this.load(snapshot ?? EMPTY_SNAPSHOT);
         },
 
@@ -171,9 +177,7 @@ export function accessCenter() {
             this.history = [];
             this.coalescing = null;
 
-            if (this.selected !== null && !this.findRole(this.selected)) {
-                this.selected = null;
-            }
+            this.keepSelection();
         },
 
         t(key, replacements = {}) {
@@ -280,6 +284,18 @@ export function accessCenter() {
             return Boolean(role) && role.kind === 'custom' && (isNewRole(role) || this.allowed('roles.delete'));
         },
 
+        get canCreatePermission() {
+            return this.allowed('permissions.create');
+        },
+
+        canRenamePermission(permission) {
+            return Boolean(permission) && this.allowed(isNewPermission(permission) ? 'permissions.create' : 'permissions.update');
+        },
+
+        canDeletePermission(permission) {
+            return Boolean(permission) && (isNewPermission(permission) || this.allowed('permissions.delete'));
+        },
+
         /* Staged changes */
 
         get changes() {
@@ -340,6 +356,10 @@ export function accessCenter() {
         keepSelection() {
             if (this.selected !== null && !this.findRole(this.selected)) {
                 this.selected = null;
+            }
+
+            if (this.selectedPermissionId !== null && !this.selectedPermission) {
+                this.selectedPermissionId = null;
             }
 
             this.confirmingDelete = false;
@@ -491,6 +511,137 @@ export function accessCenter() {
             this.close();
         },
 
+        /* Permissions */
+
+        permissionNameError(value, id = null) {
+            const name = String(value ?? '').trim();
+            const folded = name.toLocaleLowerCase();
+
+            if (name === '') {
+                return this.t('errors.name_required');
+            }
+
+            if ([...name].length > NAME_LENGTH) {
+                return this.t('errors.name_long', { max: NAME_LENGTH });
+            }
+
+            if (this.draft.permissions.some((permission) => !sameId(permission.id, id) && permission.name.toLocaleLowerCase() === folded)) {
+                return this.t('errors.permission_taken');
+            }
+
+            return null;
+        },
+
+        /**
+         * Rename a permission everywhere in the draft: roles and people keep it.
+         */
+        renamePermission(id, value) {
+            const permission = findById(this.draft.permissions, id);
+            const name = String(value ?? '').trim();
+
+            if (!this.canRenamePermission(permission) || name === permission.name || this.permissionNameError(name, id)) {
+                return false;
+            }
+
+            const from = permission.name;
+
+            this.mutate(() => {
+                if (permission.label === from) {
+                    permission.label = name;
+                    permission.group = name.match(GROUP)?.[1] ?? null;
+                }
+
+                permission.name = name;
+
+                for (const holder of [...this.draft.roles, ...this.draft.people]) {
+                    holder.permissions = (holder.permissions ?? []).map((held) => (held === from ? name : held));
+                }
+            });
+
+            return true;
+        },
+
+        deletePermission(id) {
+            const permission = findById(this.draft.permissions, id);
+
+            if (!this.canDeletePermission(permission)) {
+                return;
+            }
+
+            this.mutate(() => {
+                this.draft.permissions = this.draft.permissions.filter((candidate) => !sameId(candidate.id, id));
+
+                for (const holder of [...this.draft.roles, ...this.draft.people]) {
+                    holder.permissions = (holder.permissions ?? []).filter((held) => held !== permission.name);
+                }
+            });
+
+            this.close();
+        },
+
+        openNewPermission() {
+            if (!this.canCreatePermission) {
+                return;
+            }
+
+            this.newPermission = { name: '', errors: {} };
+            this.$refs.newPermissionDialog?.showModal();
+            this.$nextTick(() => this.$refs.newPermissionName?.focus());
+        },
+
+        createPermission() {
+            const name = this.newPermission.name.trim();
+            const error = this.permissionNameError(name);
+
+            this.newPermission.errors = error ? { name: error } : {};
+
+            if (error || !this.canCreatePermission) {
+                return false;
+            }
+
+            const key = `new-permission-${this.nextKey++}`;
+
+            this.mutate(() => {
+                this.draft.permissions.push({ id: key, key, name, label: name, group: name.match(GROUP)?.[1] ?? null, description: null, requires: [], sensitive: false });
+            });
+            this.$refs.newPermissionDialog?.close();
+            this.selectPermission(key);
+
+            return true;
+        },
+
+        /** Roles that have a permission, super roles included. */
+        rolesWith(permission) {
+            return this.draft.roles.filter((role) => role.kind === 'super' || role.permissions.includes(permission.name));
+        },
+
+        /** People who were granted a permission outside their roles. */
+        peopleWith(permission) {
+            return this.draft.people.filter((person) => (person.permissions ?? []).includes(permission.name));
+        },
+
+        get selectedPermission() {
+            return this.selectedPermissionId === null ? null : findById(this.draft.permissions, this.selectedPermissionId);
+        },
+
+        /**
+         * Open a permission in the panel; opening the open one closes it.
+         */
+        selectPermission(id) {
+            if (this.selectedPermissionId !== null && sameId(this.selectedPermissionId, id)) {
+                this.close();
+
+                return;
+            }
+
+            this.rememberFocus();
+            this.selected = null;
+            this.selectedPermissionId = id;
+            this.confirmingDelete = false;
+            this.coalescing = null;
+            this.focusSheet();
+        },
+
         /* New role */
 
         openNewRole(fromId = '') {
@@ -558,20 +709,32 @@ export function accessCenter() {
                 return;
             }
 
+            this.rememberFocus();
+            this.selectedPermissionId = null;
+            this.selected = roleId;
+            this.confirmingDelete = false;
+            this.coalescing = null;
+            this.focusSheet();
+        },
+
+        rememberFocus() {
             const active = globalThis.document?.activeElement;
 
             if (active && !active.closest?.('.ac-sheet')) {
                 this.returnFocus = active;
             }
+        },
 
-            this.selected = roleId;
-            this.confirmingDelete = false;
-            this.coalescing = null;
-            this.$nextTick?.(() => this.$root?.querySelector?.('[data-ac-sheet-close]')?.focus({ preventScroll: true }));
+        focusSheet() {
+            this.$nextTick?.(() => {
+                const buttons = [...(this.$root?.querySelectorAll?.('[data-ac-sheet-close]') ?? [])];
+                buttons.find((button) => button.getClientRects().length > 0)?.focus({ preventScroll: true });
+            });
         },
 
         close() {
             this.selected = null;
+            this.selectedPermissionId = null;
             this.confirmingDelete = false;
 
             const origin = this.returnFocus;
@@ -597,7 +760,7 @@ export function accessCenter() {
             if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z' && !typing && this.canUndo) {
                 event.preventDefault();
                 this.undo();
-            } else if (event.key === 'Escape' && this.selected !== null) {
+            } else if (event.key === 'Escape' && (this.selected !== null || this.selectedPermissionId !== null)) {
                 event.preventDefault();
                 this.close();
             }
@@ -647,6 +810,19 @@ export function accessCenter() {
                 const add = (kind, text, detail = null) => items.push({ key: `${index}-${kind}-${items.length}`, kind, text, detail });
 
                 switch (change.type) {
+                    case 'permission.created':
+                        add('add', this.t('review.permission_created', { name: change.permission?.name ?? '' }));
+                        break;
+                    case 'permission.renamed':
+                        add('change', this.t('review.permission_renamed', { from: change.from, to: change.to }), this.t('review.rename_warning'));
+                        break;
+                    case 'permission.deleted': {
+                        const holders = [...change.roles.map((item) => item.label), ...change.people.map((item) => item.name)];
+                        add('remove', this.t('review.permission_deleted', { name: change.permission.label ?? change.permission.name }), holders.length
+                            ? this.t('review.lose_permission', { holders: this.names(holders) })
+                            : null);
+                        break;
+                    }
                     case 'role.created':
                         add('add', this.t('review.role_created', { role }));
                         break;
@@ -719,6 +895,7 @@ export function accessCenter() {
             }
 
             const selectedKey = this.selectedRole?.key ?? null;
+            const selectedPermission = this.selectedPermission?.name ?? null;
             this.review = { applying: true, errors: [], stale: null };
 
             let result;
@@ -742,8 +919,10 @@ export function accessCenter() {
 
                 if (selectedKey && created[selectedKey] !== undefined) {
                     this.selected = created[selectedKey];
-                } else {
-                    this.keepSelection();
+                }
+
+                if (selectedPermission !== null) {
+                    this.selectedPermissionId = this.findPermission(selectedPermission)?.id ?? null;
                 }
 
                 this.$refs.reviewDialog?.close();

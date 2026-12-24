@@ -535,3 +535,88 @@ test('warns before leaving with changes that are not applied', () => {
     delete globalThis.window;
     delete globalThis.document;
 });
+
+function permissionEditor() {
+    const keys = ['roles.permissions', 'permissions.create', 'permissions.update', 'permissions.delete'];
+    const features = Object.fromEntries(keys.map((key) => [key, true]));
+    const page = editor({
+        features,
+        can: { ...features },
+        copy: { ...copy, errors: { name_required: 'required', name_long: 'long', permission_taken: 'taken' } },
+    });
+    page.$refs = { newPermissionDialog: dialog() };
+
+    return page;
+}
+
+test('renames a permission everywhere it is held', () => {
+    const page = permissionEditor();
+
+    assert.equal(page.permissionNameError('POSTS.VIEW'), 'taken');
+    assert.equal(page.permissionNameError('posts.view', 1), null);
+    assert.equal(page.renamePermission(3, 'posts.release'), true);
+
+    assert.equal(page.findPermission('posts.release').label, 'Publish posts', 'a label of its own stays');
+    assert.deepEqual(page.findRole(2).permissions, ['posts.view', 'posts.release']);
+    assert.deepEqual(page.changes.map((change) => change.type), ['permission.renamed']);
+});
+
+test('creates a permission, ready to give to roles', () => {
+    const page = permissionEditor();
+
+    page.openNewPermission();
+    page.newPermission.name = 'posts.view';
+    assert.equal(page.createPermission(), false);
+    assert.equal(page.newPermission.errors.name, 'taken');
+
+    page.newPermission.name = 'comments.pin';
+    assert.equal(page.createPermission(), true);
+
+    const created = page.findPermission('comments.pin');
+    assert.equal(created.group, 'comments');
+    assert.equal(page.selectedPermission, created);
+    assert.equal(page.$refs.newPermissionDialog.open, false);
+
+    page.toggle(2, 'comments.pin');
+    assert.deepEqual(page.rolesWith(created).map((role) => role.id), [1, 2]);
+    assert.deepEqual(page.changes.map((change) => change.type), ['permission.created', 'role.permissions']);
+});
+
+test('deletes a permission from every role and person', () => {
+    const page = permissionEditor();
+    page.draft.people[1].permissions = ['posts.view'];
+    page.base.people[1].permissions = ['posts.view'];
+
+    assert.deepEqual(page.peopleWith(page.findPermission('posts.view')).map((person) => person.id), [2]);
+
+    page.selectPermission(1);
+    page.deletePermission(1);
+
+    assert.equal(page.findPermission('posts.view'), null);
+    assert.deepEqual(page.findRole(2).permissions, ['posts.publish']);
+    assert.deepEqual(page.draft.people[1].permissions, []);
+    assert.equal(page.selectedPermission, null);
+    assert.deepEqual(page.changes.map((change) => change.type), ['permission.deleted']);
+});
+
+test('permission editing follows its features', () => {
+    const page = editor();
+
+    assert.equal(page.canCreatePermission, false);
+    assert.equal(page.renamePermission(1, 'posts.read'), false);
+    page.deletePermission(1);
+    assert.ok(page.findPermission('posts.view'));
+});
+
+test('a role and a permission are never open at the same time', () => {
+    const page = permissionEditor();
+
+    page.select(2);
+    page.selectPermission(1);
+    assert.equal(page.selected, null);
+    assert.equal(page.selectedPermission.name, 'posts.view');
+
+    page.select(2);
+    assert.equal(page.selectedPermission, null);
+    assert.equal(page.selectedRole.name, 'editor');
+});

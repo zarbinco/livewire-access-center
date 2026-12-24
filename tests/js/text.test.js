@@ -49,3 +49,10 @@ test('survives a locale the browser does not know', () => {
 
     assert.equal(number(5), '5');
 });
+
+test('isolates names in right-to-left texts, but not numbers', () => {
+    const { t, tc } = createText({ needs: 'به :name نیاز دارد', people: { other: ':count نفر' } }, 'fa', true);
+
+    assert.equal(t('needs', { name: 'posts.view' }), 'به \u2068posts.view\u2069 نیاز دارد');
+    assert.equal(tc('people', 2), '۲ نفر');
+});

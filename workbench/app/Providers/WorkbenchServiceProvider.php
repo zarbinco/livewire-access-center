@@ -19,7 +19,13 @@ class WorkbenchServiceProvider extends ServiceProvider
         $this->loadViewsFrom(__DIR__.'/../../resources/views', 'workbench');
 
         // Describe the sample permissions, to show labels, groups and requirements.
+        // The demo also turns on permission editing and direct permissions,
+        // which are off by default.
         config([
+            'access-center.features.permissions.create' => true,
+            'access-center.features.permissions.update' => true,
+            'access-center.features.permissions.delete' => true,
+            'access-center.features.people.direct_permissions' => true,
             'access-center.catalog' => 'config',
             'access-center.permissions' => [
                 'posts.view' => ['label' => 'See posts', 'group' => 'Posts', 'description' => 'Read every post, drafts included.'],

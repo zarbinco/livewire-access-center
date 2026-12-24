@@ -6,8 +6,11 @@
 /**
  * @param {object} copy The 'ui' part of the language file.
  * @param {string} locale
+ * @param {boolean} rtl Whether the language is written right to left. Names
+ *     put into its texts are then isolated, so a left-to-right name such
+ *     as "posts.view" keeps its place and its punctuation.
  */
-export function createText(copy, locale) {
+export function createText(copy, locale, rtl = false) {
     const numbers = safe(() => new Intl.NumberFormat(locale), new Intl.NumberFormat('en'));
     const plurals = safe(() => new Intl.PluralRules(locale), new Intl.PluralRules('en'));
 
@@ -17,7 +20,9 @@ export function createText(copy, locale) {
         let result = text;
 
         for (const [name, value] of Object.entries(replacements)) {
-            result = result.replaceAll(`:${name}`, typeof value === 'number' ? number(value) : String(value));
+            const text = typeof value === 'number' ? number(value) : String(value);
+
+            result = result.replaceAll(`:${name}`, rtl && typeof value !== 'number' ? `\u2068${text}\u2069` : text);
         }
 
         return result;

@@ -30,6 +30,7 @@ it('hands the snapshot and its settings to the page script', function (): void {
 
     expect($client['snapshot'])->toBe([...AccessCenter::snapshot()->toArray(), 'actor' => $admin->getKey()])
         ->and($client['locale'])->toBe('en')
+        ->and($client['rtl'])->toBeFalse()
         ->and($client['readOnly'])->toBeFalse()
         ->and($client['features'])->toBe(AccessCenter::features()->all())
         ->and($client['copy']['people'])->toBe(['one' => ':count person', 'other' => ':count people'])
@@ -94,6 +95,7 @@ it('sends the texts of the page language', function (): void {
     $client = clientConfig(Livewire::actingAs(samplePerson('admin@example.com'))->test(Page::class)->html());
 
     expect($client['locale'])->toBe('fa')
+        ->and($client['rtl'])->toBeTrue()
         ->and($client['copy']['matrix']['cell']['on'])->toBe('دارد');
 });
 

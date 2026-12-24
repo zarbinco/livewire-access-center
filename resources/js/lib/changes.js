@@ -17,6 +17,31 @@ const sameList = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b
 
 export const isNewRole = (role) => typeof role.key === 'string' && role.key !== '';
 
+export const isNewPermission = isNewRole;
+
+/**
+ * How the permissions changed by name: renamed (old name to new name) and
+ * deleted names, for comparing role and person lists across renames.
+ */
+export function permissionMoves(base, draft) {
+    const renamed = new Map();
+    const deleted = new Set();
+
+    for (const before of base.permissions) {
+        const now = draft.permissions.find((permission) => sameId(permission.id, before.id));
+
+        if (!now) {
+            deleted.add(before.name);
+        } else if (now.name !== before.name) {
+            renamed.set(before.name, now.name);
+        }
+    }
+
+    const translate = (names) => names.filter((name) => !deleted.has(name)).map((name) => renamed.get(name) ?? name);
+
+    return { renamed, deleted, translate };
+}
+
 /**
  * The change set for AccessCenter::apply(), as described in
  * src/Changes/ChangeSet.php. Sections without changes are left out.
@@ -25,8 +50,25 @@ export const isNewRole = (role) => typeof role.key === 'string' && role.key !== 
  * @param {object} draft The snapshot with the staged changes.
  */
 export function buildChangeSet(base, draft) {
-    const set = { fingerprint: base.fingerprint, roles: { create: [], update: [], delete: [] }, people: [] };
+    const set = { fingerprint: base.fingerprint, permissions: { create: [], update: [], delete: [] }, roles: { create: [], update: [], delete: [] }, people: [] };
     const deleted = new Set();
+    const { translate } = permissionMoves(base, draft);
+
+    for (const before of base.permissions) {
+        const now = draft.permissions.find((permission) => sameId(permission.id, before.id));
+
+        if (!now) {
+            set.permissions.delete.push(before.id);
+        } else if (now.name.trim() !== before.name) {
+            set.permissions.update.push({ id: before.id, name: now.name.trim() });
+        }
+    }
+
+    for (const permission of draft.permissions) {
+        if (isNewPermission(permission)) {
+            set.permissions.create.push({ name: permission.name.trim() });
+        }
+    }
 
     for (const before of base.roles) {
         if (!draft.roles.some((role) => sameId(role.id, before.id))) {
@@ -73,7 +115,7 @@ export function buildChangeSet(base, draft) {
             }
         }
 
-        if (role.kind !== 'super' && !sameList(role.permissions, before.permissions)) {
+        if (role.kind !== 'super' && !sameList(role.permissions, translate(before.permissions))) {
             update.permissions = sorted(role.permissions);
         }
 
@@ -89,8 +131,9 @@ export function buildChangeSet(base, draft) {
         const change = { id: person.id };
         const add = person.roles.filter((id) => !before.roles.some((old) => sameId(old, id))).map(roleRef);
         const remove = before.roles.filter((id) => !deleted.has(String(id)) && !person.roles.some((now) => sameId(now, id)));
-        const grant = (person.permissions ?? []).filter((name) => !(before.permissions ?? []).includes(name));
-        const revoke = (before.permissions ?? []).filter((name) => !(person.permissions ?? []).includes(name));
+        const had = translate(before.permissions ?? []);
+        const grant = (person.permissions ?? []).filter((name) => !had.includes(name));
+        const revoke = had.filter((name) => !(person.permissions ?? []).includes(name));
 
         for (const [field, list] of Object.entries({ add, remove, grant, revoke })) {
             if (list.length) {
@@ -103,14 +146,16 @@ export function buildChangeSet(base, draft) {
         }
     }
 
-    for (const action of ['create', 'update', 'delete']) {
-        if (!set.roles[action].length) {
-            delete set.roles[action];
+    for (const section of ['permissions', 'roles']) {
+        for (const action of ['create', 'update', 'delete']) {
+            if (!set[section][action].length) {
+                delete set[section][action];
+            }
         }
-    }
 
-    if (!Object.keys(set.roles).length) {
-        delete set.roles;
+        if (!Object.keys(set[section]).length) {
+            delete set[section];
+        }
     }
 
     if (!set.people.length) {
@@ -123,6 +168,9 @@ export function buildChangeSet(base, draft) {
 /**
  * The staged changes, one entry per thing a person would check:
  *
+ * - { type: 'permission.created', permission }
+ * - { type: 'permission.renamed', permission, from, to }
+ * - { type: 'permission.deleted', permission, roles, people }
  * - { type: 'role.created', role }
  * - { type: 'role.deleted', role, members }
  * - { type: 'role.renamed', role, from, to }
@@ -139,6 +187,26 @@ export function describeChanges(base, draft) {
     const changes = [];
     const draftRole = (id) => draft.roles.find((role) => sameId(role.id, id));
     const baseRole = (id) => base.roles.find((role) => sameId(role.id, id));
+    const { translate } = permissionMoves(base, draft);
+
+    for (const create of set.permissions?.create ?? []) {
+        changes.push({ type: 'permission.created', permission: draft.permissions.find((permission) => isNewPermission(permission) && permission.name.trim() === create.name) });
+    }
+
+    for (const update of set.permissions?.update ?? []) {
+        const before = base.permissions.find((permission) => sameId(permission.id, update.id));
+        changes.push({ type: 'permission.renamed', permission: draft.permissions.find((permission) => sameId(permission.id, update.id)), from: before.name, to: update.name });
+    }
+
+    for (const id of set.permissions?.delete ?? []) {
+        const permission = base.permissions.find((candidate) => sameId(candidate.id, id));
+        changes.push({
+            type: 'permission.deleted',
+            permission,
+            roles: base.roles.filter((role) => role.permissions.includes(permission.name)),
+            people: base.people.filter((person) => (person.permissions ?? []).includes(permission.name)),
+        });
+    }
 
     for (const create of set.roles?.create ?? []) {
         const role = draft.roles.find((candidate) => candidate.key === create.key);
@@ -173,11 +241,13 @@ export function describeChanges(base, draft) {
         }
 
         if ('permissions' in update) {
+            const had = translate(before.permissions);
+
             changes.push({
                 type: 'role.permissions',
                 role,
-                added: update.permissions.filter((name) => !before.permissions.includes(name)),
-                removed: before.permissions.filter((name) => !update.permissions.includes(name)),
+                added: update.permissions.filter((name) => !had.includes(name)),
+                removed: had.filter((name) => !update.permissions.includes(name)),
             });
         }
     }
@@ -220,8 +290,31 @@ export function countChanges(changes) {
  */
 export function rebase(base, draft, fresh) {
     const result = JSON.parse(JSON.stringify(fresh));
-    const exists = new Set(fresh.permissions.map((permission) => permission.name));
     const find = (list, id) => list.find((item) => sameId(item.id, id));
+    const moves = permissionMoves(base, draft);
+
+    // Permissions first, so role and person lists can use the new names.
+    for (const [from, to] of moves.renamed) {
+        const target = result.permissions.find((permission) => permission.name === from);
+
+        if (target) {
+            target.name = to;
+
+            for (const holder of [...result.roles, ...result.people]) {
+                holder.permissions = (holder.permissions ?? []).map((name) => (name === from ? to : name));
+            }
+        }
+    }
+
+    result.permissions = result.permissions.filter((permission) => !moves.deleted.has(permission.name));
+
+    for (const permission of draft.permissions) {
+        if (isNewPermission(permission) && !result.permissions.some((candidate) => candidate.name === permission.name)) {
+            result.permissions.push(JSON.parse(JSON.stringify(permission)));
+        }
+    }
+
+    const exists = new Set(result.permissions.map((permission) => permission.name));
     const deleted = base.roles.filter((role) => !find(draft.roles, role.id)).map((role) => String(role.id));
     const apply = (list, added, removed) => [...new Set([...list.filter((item) => !removed.includes(item)), ...added])];
     const difference = (now, before) => [now.filter((item) => !before.includes(item)), before.filter((item) => !now.includes(item))];
@@ -246,7 +339,7 @@ export function rebase(base, draft, fresh) {
         }
 
         if (target.kind !== 'super') {
-            const [added, removed] = difference(role.permissions, before.permissions);
+            const [added, removed] = difference(role.permissions, moves.translate(before.permissions));
             target.permissions = apply(target.permissions, added, removed).filter((name) => exists.has(name));
         }
     }
@@ -259,7 +352,7 @@ export function rebase(base, draft, fresh) {
         const before = find(base.people, person.id) ?? { roles: [], permissions: [] };
         let target = find(result.people, person.id);
         const [addedRoles, removedRoles] = difference(person.roles.map(String), before.roles.map(String));
-        const [granted, revoked] = difference(person.permissions ?? [], before.permissions ?? []);
+        const [granted, revoked] = difference(person.permissions ?? [], moves.translate(before.permissions ?? []));
 
         if (!addedRoles.length && !removedRoles.length && !granted.length && !revoked.length) {
             continue;
@@ -274,6 +367,10 @@ export function rebase(base, draft, fresh) {
 
         target.roles = apply(target.roles.map(String), addedRoles, removedRoles).filter(known).map(roleId);
         target.permissions = apply(target.permissions ?? [], granted, revoked).filter((name) => exists.has(name));
+    }
+
+    for (const holder of [...result.roles, ...result.people]) {
+        holder.permissions = (holder.permissions ?? []).filter((name) => exists.has(name));
     }
 
     for (const person of result.people) {

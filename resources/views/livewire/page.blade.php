@@ -70,9 +70,11 @@
         @unless ($readOnly)
             @include('access-center::livewire.partials.changes-bar')
             @include('access-center::livewire.partials.new-role')
+            @include('access-center::livewire.partials.new-permission')
             @include('access-center::livewire.partials.review')
         @endunless
         @include('access-center::livewire.partials.role-sheet')
+        @include('access-center::livewire.partials.permission-sheet')
         @include('access-center::livewire.partials.toasts')
     </div>
 </div>

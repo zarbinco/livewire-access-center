@@ -172,6 +172,7 @@ final class Page extends Component
         return [
             'snapshot' => $this->snapshotFor($snapshot),
             'locale' => str_replace('_', '-', app()->getLocale()),
+            'rtl' => AccessCenter::isRtl(app()->getLocale()),
             'features' => AccessCenter::features()->all(),
             'can' => $readOnly ? [] : $this->abilities(),
             'readOnly' => $readOnly,

@@ -10,7 +10,8 @@ const base = {
         { id: 2, name: 'editor', label: 'Editor', description: 'Runs the blog', color: null, icon: null, kind: 'custom', permissions: ['posts.view', 'posts.update'] },
         { id: 3, name: 'writer', label: 'writer', description: null, color: null, icon: null, kind: 'custom', permissions: ['posts.view'] },
     ],
-    permissions: [],
+    permissions: ['posts.view', 'posts.update', 'posts.publish', 'posts.delete', 'reports.view', 'reports.export', 'a', 'b']
+        .map((name, index) => ({ id: index + 1, name, label: name })),
     people: [
         { id: 10, name: 'Sara', roles: [1], permissions: [] },
         { id: 11, name: 'Reza', roles: [2, 3], permissions: ['reports.view'] },
@@ -134,16 +135,16 @@ test('rebase replays the staged differences on a newer snapshot', async () => {
     draft.roles[1].permissions = ['posts.view', 'posts.publish'];
     draft.roles[1].color = '#123456';
     draft.roles = draft.roles.filter((role) => role.id !== 3);
-    draft.roles.push({ id: 'new-1', key: 'new-1', name: 'moderator', label: 'moderator', kind: 'custom', permissions: ['posts.view', 'gone'], members: [] });
+    draft.roles.push({ id: 'new-1', key: 'new-1', name: 'moderator', label: 'moderator', kind: 'custom', permissions: ['posts.view', 'b'], members: [] });
     draft.people[0].roles.push('new-1');
     draft.people[1].roles = [2];
 
     const fresh = clone(base);
     fresh.fingerprint = 'f2';
-    fresh.permissions = [{ name: 'posts.view' }, { name: 'posts.update' }, { name: 'posts.publish' }, { name: 'posts.delete' }];
     fresh.roles[1].permissions = ['posts.view', 'posts.update', 'posts.delete'];
     fresh.roles[1].label = 'Chief editor';
     fresh.people.push({ id: 12, name: 'Nora', roles: [3], permissions: [] });
+    fresh.permissions = fresh.permissions.filter((permission) => permission.name !== 'b');
 
     const result = rebase(base, draft, fresh);
 
@@ -163,7 +164,6 @@ test('rebase drops changes to roles someone else deleted', async () => {
     draft.roles[2].permissions = ['posts.view', 'posts.update'];
 
     const fresh = clone(base);
-    fresh.permissions = [{ name: 'posts.view' }, { name: 'posts.update' }];
     fresh.roles = fresh.roles.filter((role) => role.id !== 3);
     fresh.people[1].roles = [2];
 
@@ -171,4 +171,44 @@ test('rebase drops changes to roles someone else deleted', async () => {
 
     assert.deepEqual(result.roles.map((role) => role.id), [1, 2]);
     assert.deepEqual(buildChangeSet(fresh, result), { fingerprint: 'f1' });
+});
+
+test('creates, renames and deletes permissions, without noise on the roles that keep them', () => {
+    const draft = clone(base);
+    draft.permissions.find((permission) => permission.name === 'posts.update').name = 'posts.edit';
+    draft.roles[1].permissions = ['posts.view', 'posts.edit'];
+    draft.permissions = draft.permissions.filter((permission) => permission.name !== 'reports.view');
+    draft.people[1].permissions = [];
+    draft.permissions.push({ id: 'new-permission-1', key: 'new-permission-1', name: 'posts.pin', label: 'posts.pin' });
+    draft.roles[2].permissions = ['posts.view', 'posts.pin'];
+
+    assert.deepEqual(buildChangeSet(base, draft), {
+        fingerprint: 'f1',
+        permissions: { create: [{ name: 'posts.pin' }], update: [{ id: 2, name: 'posts.edit' }], delete: [5] },
+        roles: { update: [{ id: 3, permissions: ['posts.pin', 'posts.view'] }] },
+    });
+
+    const changes = describeChanges(base, draft);
+
+    assert.deepEqual(changes.map((change) => change.type), ['permission.created', 'permission.renamed', 'permission.deleted', 'role.permissions']);
+    assert.deepEqual([changes[1].from, changes[1].to], ['posts.update', 'posts.edit']);
+    assert.deepEqual(changes[2].people.map((person) => person.id), [11]);
+    assert.deepEqual(changes[3].added, ['posts.pin']);
+    assert.deepEqual(changes[3].removed, []);
+});
+
+test('rebase carries permission renames into a newer snapshot', async () => {
+    const { rebase } = await import('../../resources/js/lib/changes.js');
+    const draft = clone(base);
+    draft.permissions.find((permission) => permission.name === 'posts.update').name = 'posts.edit';
+    draft.roles[1].permissions = ['posts.view', 'posts.edit'];
+
+    const fresh = clone(base);
+    fresh.roles[2].permissions = ['posts.view', 'posts.update'];
+
+    const result = rebase(base, draft, fresh);
+
+    assert.deepEqual(result.roles[1].permissions, ['posts.view', 'posts.edit']);
+    assert.deepEqual(result.roles[2].permissions, ['posts.view', 'posts.edit'], 'their grant follows my rename');
+    assert.deepEqual(buildChangeSet(fresh, result), { fingerprint: 'f1', permissions: { update: [{ id: 2, name: 'posts.edit' }] } });
 });

@@ -1,7 +1,11 @@
 {{-- Roles across, permissions down. Drawn by the page's script from the snapshot, so staged changes show at once. --}}
 <div class="ac-matrix-wrap" wire:ignore>
-    <div class="ac-toolbar" x-show="canCreateRole" x-cloak>
-        <button type="button" class="ac-button ac-button-primary" x-on:click="openNewRole()">
+    <div class="ac-toolbar" x-show="canCreateRole || canCreatePermission" x-cloak>
+        <button type="button" class="ac-button" x-show="canCreatePermission" x-on:click="openNewPermission()">
+            <span class="ac-button-icon" aria-hidden="true">+</span>
+            <span>{{ __('access-center::messages.ui.new_permission') }}</span>
+        </button>
+        <button type="button" class="ac-button ac-button-primary" x-show="canCreateRole" x-on:click="openNewRole()">
             <span class="ac-button-icon" aria-hidden="true">+</span>
             <span>{{ __('access-center::messages.ui.new_role') }}</span>
         </button>
@@ -44,10 +48,19 @@
                     </tr>
                     <template x-for="permission in group.permissions" :key="permission.name">
                         <tr>
-                            <th scope="row" class="ac-matrix-permission" :title="permission.description ?? null">
-                                <span class="ac-permission-label" x-text="permission.label"></span>
-                                <span class="ac-permission-name" x-show="permission.label !== permission.name" x-text="permission.name"></span>
-                                <span class="ac-tag ac-tag-sensitive" x-show="permission.sensitive">{{ __('access-center::messages.ui.sensitive') }}</span>
+                            <th scope="row" class="ac-matrix-permission" :data-new="permission.key ? 'true' : null">
+                                <button
+                                    type="button"
+                                    class="ac-permission-head"
+                                    aria-controls="ac-permission-sheet"
+                                    :aria-expanded="(selectedPermissionId !== null && String(selectedPermissionId) === String(permission.id)).toString()"
+                                    :title="permission.description ?? null"
+                                    x-on:click="selectPermission(permission.id)"
+                                >
+                                    <span class="ac-permission-label" x-text="permission.label"></span>
+                                    <span class="ac-permission-name" x-show="permission.label !== permission.name" x-text="permission.name"></span>
+                                    <span class="ac-tag ac-tag-sensitive" x-show="permission.sensitive">{{ __('access-center::messages.ui.sensitive') }}</span>
+                                </button>
                             </th>
                             <template x-for="(role, column) in draft.roles" :key="role.id">
                                 <td class="ac-matrix-cell" :style="roleStyle(role)">
