@@ -936,3 +936,65 @@ test('the finder follows the role rules', () => {
     readOnly.openFinder();
     assert.equal(readOnly.$refs.finderDialog.open, false);
 });
+
+function signOutPage(answer, overrides = {}) {
+    const features = { 'people.assign': true, 'sessions.sign_out': true };
+    const page = editor({ features, can: { ...features }, copy: { ...copy, sign_out: { failed: 'offline' } }, ...overrides });
+    page.calls = [];
+    page.$wire = { signOutEverywhere: async (id) => { page.calls.push(id); return typeof answer === 'function' ? answer(id) : answer; } };
+
+    return page;
+}
+
+test('signs a person out everywhere after a confirm, and shows them offline', async () => {
+    const page = signOutPage({ ok: true, error: null });
+    page.draft.people[2].online = true;
+    page.base.people[2].online = true;
+
+    page.selectPerson(3);
+    page.confirmSignOut(3);
+    assert.equal(page.signOutFor(page.findPerson(3)).confirming, true);
+    assert.equal(page.signOutFor(page.findPerson(2)).confirming, false, 'only for that person');
+
+    await page.signOutEverywhere(3);
+
+    assert.deepEqual(page.calls, [3]);
+    assert.equal(page.findPerson(3).online, false);
+    assert.equal(page.findPerson(3, page.base).online, false);
+    assert.equal(page.signOut.confirming, false);
+    assert.equal(page.changeCount, 0, 'it is not a staged change');
+});
+
+test('viewers who sign themselves out stay online here', async () => {
+    const page = signOutPage({ ok: true, error: null });
+    page.draft.people[0].online = true;
+
+    assert.equal(page.isActor(page.findPerson(1)), true);
+    await page.signOutEverywhere(1);
+
+    assert.equal(page.findPerson(1).online, true);
+});
+
+test('keeps the confirm open with the reason when signing out fails', async () => {
+    const refused = signOutPage({ ok: false, error: 'not allowed' });
+    await refused.signOutEverywhere(3);
+    assert.deepEqual(refused.signOut, { id: 3, confirming: true, busy: false, error: 'not allowed' });
+
+    const offline = signOutPage(() => { throw new Error('network'); });
+    await offline.signOutEverywhere(3);
+    assert.equal(offline.signOut.error, 'offline');
+
+    offline.cancelSignOut();
+    assert.equal(offline.signOut.confirming, false);
+});
+
+test('offers signing out only when the feature and the ability allow it', async () => {
+    const off = signOutPage({ ok: true }, { features: { 'sessions.sign_out': false } });
+    const readOnly = signOutPage({ ok: true }, { readOnly: true });
+
+    assert.equal(off.canSignOut(off.findPerson(3)), false);
+    assert.equal(readOnly.canSignOut(readOnly.findPerson(3)), false);
+
+    await off.signOutEverywhere(3);
+    assert.deepEqual(off.calls, []);
+});

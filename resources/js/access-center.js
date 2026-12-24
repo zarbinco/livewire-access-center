@@ -103,6 +103,8 @@ export function accessCenter() {
         selectedPersonId: null,
         peopleQuery: '',
         peopleRole: '',
+        /** "Sign out everywhere" in the person panel. */
+        signOut: { id: null, confirming: false, busy: false, error: null },
         /** The dialog that finds someone to add, to the page or to a role. */
         finder: { role: null, term: '', results: [], searching: false, searched: '', failed: false, request: 0 },
         newPermission: { name: '', errors: {} },
@@ -705,6 +707,7 @@ export function accessCenter() {
             this.selectedPermissionId = null;
             this.selectedPersonId = id;
             this.confirmingDelete = false;
+            this.cancelSignOut();
             this.focusSheet();
         },
 
@@ -1027,6 +1030,70 @@ export function accessCenter() {
             if (person && role && person.roles.some((id) => sameId(id, roleId))) {
                 this.toggleRole(personId, roleId);
             }
+        },
+
+        /* Sign out everywhere */
+
+        canSignOut(person) {
+            return Boolean(person) && this.allowed('sessions.sign_out');
+        },
+
+        isActor(person) {
+            return Boolean(person) && this.base.actor !== null && this.base.actor !== undefined && sameId(person.id, this.base.actor);
+        },
+
+        /** The sign-out state, for this person only. */
+        signOutFor(person) {
+            return person && sameId(this.signOut.id, person.id) ? this.signOut : { id: null, confirming: false, busy: false, error: null };
+        },
+
+        confirmSignOut(personId) {
+            this.signOut = { id: personId, confirming: true, busy: false, error: null };
+        },
+
+        cancelSignOut() {
+            if (!this.signOut.busy) {
+                this.signOut = { id: null, confirming: false, busy: false, error: null };
+            }
+        },
+
+        /**
+         * End the person's sessions on every device. This happens at once,
+         * outside the staged changes.
+         */
+        async signOutEverywhere(personId) {
+            const person = this.findPerson(personId);
+
+            if (!this.canSignOut(person) || this.signOut.busy || !this.$wire) {
+                return;
+            }
+
+            this.signOut = { id: personId, confirming: true, busy: true, error: null };
+            let result;
+
+            try {
+                result = await this.$wire.signOutEverywhere(personId);
+            } catch {
+                result = { ok: false, error: this.t('sign_out.failed') };
+            }
+
+            if (!sameId(this.signOut.id, personId)) {
+                return;
+            }
+
+            if (result?.ok && !this.isActor(person)) {
+                for (const state of [this.base, this.draft]) {
+                    const held = this.findPerson(personId, state);
+
+                    if (held) {
+                        held.online = false;
+                    }
+                }
+            }
+
+            this.signOut = result?.ok
+                ? { id: null, confirming: false, busy: false, error: null }
+                : { id: personId, confirming: true, busy: false, error: result?.error || this.t('sign_out.failed') };
         },
 
         /* New role */

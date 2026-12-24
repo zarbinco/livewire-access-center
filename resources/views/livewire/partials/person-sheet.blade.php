@@ -113,6 +113,22 @@
                     <p class="ac-muted" x-show="!effective(person).all && !effective(person).permissions.length">{{ __('access-center::messages.ui.person_sheet.nothing') }}</p>
                 </section>
 
+                <section class="ac-sheet-section" x-show="canSignOut(person)" aria-labelledby="ac-person-sessions">
+                    <h3 class="ac-section-title" id="ac-person-sessions">
+                        <span>{{ __('access-center::messages.ui.sign_out.title') }}</span>
+                    </h3>
+                    <p class="ac-hint" x-text="isActor(person) ? t('sign_out.self_hint') : t('sign_out.hint')"></p>
+                    <button type="button" class="ac-button ac-button-small" x-show="!signOutFor(person).confirming" x-on:click="confirmSignOut(person.id)">{{ __('access-center::messages.ui.sign_out.button') }}</button>
+                    <div class="ac-confirm" x-show="signOutFor(person).confirming" role="alert">
+                        <p x-text="t('sign_out.confirm', { name: person.name })"></p>
+                        <p class="ac-alert ac-alert-error" x-show="signOutFor(person).error" x-text="signOutFor(person).error"></p>
+                        <div class="ac-confirm-actions">
+                            <button type="button" class="ac-button ac-button-danger" :disabled="signOutFor(person).busy" x-on:click="signOutEverywhere(person.id)" x-text="signOutFor(person).busy ? t('sign_out.working') : t('sign_out.yes')"></button>
+                            <button type="button" class="ac-button" :disabled="signOutFor(person).busy" x-on:click="cancelSignOut()">{{ __('access-center::messages.ui.cancel') }}</button>
+                        </div>
+                    </div>
+                </section>
+
                 <section class="ac-danger-zone" x-show="canRemoveAll(person)">
                     <button type="button" class="ac-button ac-button-danger" x-on:click="removeAllAccess(person.id)">{{ __('access-center::messages.ui.person_sheet.remove_all') }}</button>
                 </section>

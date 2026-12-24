@@ -27,6 +27,7 @@ return [
     'coming_soon' => 'This view is being built.',
 
     'applied' => 'Changes applied.',
+    'signed_out' => '{0} :name had no open sessions.|{1} :name was signed out of 1 session.|[2,*] :name was signed out of :count sessions.',
 
     'errors' => [
         'listed_twice' => 'Each entry may be listed only once.',
@@ -127,6 +128,16 @@ return [
             'member' => 'Already in this role',
             'has_access' => 'Has access',
             'not_allowed' => 'You cannot give them access.',
+        ],
+        'sign_out' => [
+            'title' => 'Sessions',
+            'hint' => 'Ends every session of this person on every device, at once. It is not one of the staged changes.',
+            'self_hint' => 'Ends your sessions on every other device, at once. You stay signed in here.',
+            'button' => 'Sign out everywhere',
+            'confirm' => 'Sign :name out on every device now?',
+            'yes' => 'Sign out',
+            'working' => 'Signing out…',
+            'failed' => 'The server could not be reached. Check your connection and try again.',
         ],
         'person_sheet' => [
             'roles' => 'Roles',

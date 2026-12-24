@@ -99,6 +99,34 @@ final class Page extends Component
     }
 
     /**
+     * End every session of a person on every device. This happens at once;
+     * it is not one of the staged changes.
+     *
+     * @return array{ok: bool, error: string|null}
+     */
+    #[Renderless]
+    public function signOutEverywhere(int|string $person): array
+    {
+        try {
+            $ended = app(AccessCenterService::class)->signOutEverywhere($person, Auth::user());
+        } catch (ValidationException $exception) {
+            $message = Arr::first(Arr::flatten($exception->errors()));
+
+            return ['ok' => false, 'error' => is_string($message) ? $message : __('access-center::messages.errors.unknown_person')];
+        } catch (FeatureDisabledException) {
+            return ['ok' => false, 'error' => __('access-center::messages.errors.feature_disabled')];
+        } catch (AuthorizationException) {
+            return ['ok' => false, 'error' => __('access-center::messages.errors.not_allowed')];
+        }
+
+        $name = AccessCenter::peopleDirectory()->find([$person])[$person]->name ?? '';
+
+        AccessCenter::notifier()->notify($this, 'success', trans_choice('access-center::messages.signed_out', $ended, ['name' => $name, 'count' => $ended]));
+
+        return ['ok' => true, 'error' => null];
+    }
+
+    /**
      * People who match a search term, to give someone their first role or
      * permission. Only for people who may add someone.
      *
